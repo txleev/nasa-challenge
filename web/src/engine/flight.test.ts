@@ -14,6 +14,7 @@ import {
 } from './flight'
 
 const JEZERO = getLocation('jezero')!
+const GALE = getLocation('gale')!
 const finite = (v: Vector3) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)
 const pose = (x: number, y: number, z: number): Pose => ({ position: new Vector3(x, y, z), target: new Vector3() })
 
@@ -101,4 +102,22 @@ it('isClick tells a click from a drag', () => {
   expect(isClick({ x: 10, y: 10 }, { x: 12, y: 11 })).toBe(true)
   expect(isClick({ x: 10, y: 10 }, { x: 40, y: 10 })).toBe(false)
   expect(isClick({ x: 10, y: 10 }, { x: 10, y: 16 }, 10)).toBe(true)
+})
+
+it('lifts a flight between two near-surface poses so it swoops instead of skimming the bare globe', () => {
+  // Jezero to Gale is about 60 degrees of arc; both ends sit a few percent above the surface by construction,
+  // so the check is on the middle of the flight.
+  const f = createFlight(surfacePose(JEZERO, 0), surfacePose(GALE, 0), 2.2)
+  expect(sampleFlight(f, 1.1).pose.position.length()).toBeGreaterThanOrEqual(1.3)
+  for (let i = 0; i <= 20; i++) {
+    expect(sampleFlight(f, (2.2 * i) / 20).pose.position.length()).toBeGreaterThan(MARS_RADIUS * 1.02)
+  }
+})
+
+it('leaves descents from orbit unchanged: the camera never rises above where it started', () => {
+  const f = createFlight(DEFAULT_ORBIT_POSE, surfacePose(JEZERO, 0), 3)
+  const start = f.from.position.length()
+  for (let i = 0; i <= 20; i++) {
+    expect(sampleFlight(f, (3 * i) / 20).pose.position.length()).toBeLessThanOrEqual(start * 1.001)
+  }
 })

@@ -15,6 +15,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { LOCATIONS, type Location } from '../data/locations'
 import { surfaceFrame } from '../lib/geo'
+import { flightBlend, type Blend } from './blend'
 import { MARS_RADIUS } from './constants'
 import {
   createFlight,
@@ -47,12 +48,20 @@ interface ActiveFlight {
   flight: Flight
   kind: 'descend' | 'ascend'
   startedAt: number
+  /** Where the patch opacity and camera roll were when the flight began, so a reversal continues from there. */
+  startBlend: Blend
 }
 
 interface ActivePatch {
   loc: Location
   mesh: Mesh<BufferGeometry, ShaderMaterial>
   centerHeight: number
+}
+
+/** The previous place's terrain, kept on screen while the camera leaves it. */
+interface OutgoingPatch {
+  patch: ActivePatch
+  startOpacity: number
 }
 
 const smoothstep = (a: number, b: number, v: number) => {
@@ -92,6 +101,8 @@ export class MarsScene {
   private flightToken = 0
   private cameraUpBlend = 0
   private patch: ActivePatch | null = null
+  private patchOpacity = 0
+  private outgoing: OutgoingPatch | null = null
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -235,13 +246,14 @@ export class MarsScene {
   private startFlight(kind: 'descend' | 'ascend', to: Pose, loc: Location | null): void {
     const duration = flightDuration(loc?.spanDeg ?? 12, this.reducedMotion)
     const flight = createFlight(this.currentPose(), to, duration)
-    this.activeFlight = { flight, kind, startedAt: performance.now() }
+    const startBlend = { opacity: this.patchOpacity, up: this.cameraUpBlend }
+    this.activeFlight = { flight, kind, startedAt: performance.now(), startBlend }
   }
 
   /** Builds the patch for a location unless it is already there. Resolves to null if superseded. */
   private async ensurePatch(loc: Location, token: number): Promise<number | null> {
     if (this.patch?.loc.id === loc.id) return this.patch.centerHeight
-    this.removePatch()
+    this.retirePatch()
     const { geometry, centerHeight } = await this.terrain.getPatch(loc)
     if (token !== this.flightToken) {
       geometry.dispose()
@@ -257,31 +269,66 @@ export class MarsScene {
     return centerHeight
   }
 
+  private disposePatch(patch: ActivePatch): void {
+    this.scene.remove(patch.mesh)
+    patch.mesh.geometry.dispose()
+    patch.mesh.material.dispose()
+  }
+
   private removePatch(): void {
-    if (!this.patch) return
-    this.scene.remove(this.patch.mesh)
-    this.patch.mesh.geometry.dispose()
-    this.patch.mesh.material.dispose()
+    if (this.patch) this.disposePatch(this.patch)
     this.patch = null
+    this.patchOpacity = 0
+    this.disposeOutgoing()
+  }
+
+  private disposeOutgoing(): void {
+    if (this.outgoing) this.disposePatch(this.outgoing.patch)
+    this.outgoing = null
+  }
+
+  /** Retargeting: the old terrain stays on screen and fades as the new flight starts, instead of vanishing in one frame. */
+  private retirePatch(): void {
+    this.disposeOutgoing()
+    if (this.patch) this.outgoing = { patch: this.patch, startOpacity: this.patchOpacity }
+    this.patch = null
+    this.patchOpacity = 0
   }
 
   private setPatchOpacity(opacity: number): void {
+    this.patchOpacity = opacity
     if (!this.patch) return
     this.patch.mesh.material.uniforms.uOpacity.value = opacity
     this.patch.mesh.visible = opacity > 0.001
   }
 
+  private fadeOutgoing(t: number): void {
+    const out = this.outgoing
+    if (!out) return
+    const opacity = out.startOpacity * (1 - smoothstep(0, 0.4, t))
+    out.patch.mesh.material.uniforms.uOpacity.value = opacity
+    out.patch.mesh.visible = opacity > 0.001
+    if (t >= 0.4) this.disposeOutgoing()
+  }
+
+  /** DEV test hook: the terrain meshes in the scene and their opacities. */
+  debugPatches(): { count: number; opacities: number[] } {
+    const meshes = [this.patch, this.outgoing?.patch].filter((p): p is ActivePatch => p !== null && p !== undefined)
+    return { count: meshes.length, opacities: meshes.map((p) => p.mesh.material.uniforms.uOpacity.value as number) }
+  }
+
   private stepFlight(now: number): void {
     const active = this.activeFlight!
-    const { flight, kind } = active
+    const { flight, kind, startBlend } = active
     const elapsed = (now - active.startedAt) / 1000
     const { pose, done } = sampleFlight(flight, elapsed)
     const t = flight.duration > 0 ? MathUtils.clamp(elapsed / flight.duration, 0, 1) : 1
 
-    // The patch fades in over the last 40% of a descent and out over the first 40% of an ascent.
-    this.setPatchOpacity(kind === 'descend' ? smoothstep(0.6, 1, t) : 1 - smoothstep(0, 0.4, t))
-    const eased = smoothstep(0, 1, t)
-    this.cameraUpBlend = kind === 'descend' ? eased : 1 - eased
+    // Every blend starts from its current value, so reversing or retargeting mid-flight never jumps.
+    const blend = flightBlend(kind, t, startBlend)
+    this.setPatchOpacity(blend.opacity)
+    this.cameraUpBlend = blend.up
+    this.fadeOutgoing(t)
     this.applyPose(pose)
 
     if (done) this.finishFlight(kind)
@@ -398,7 +445,7 @@ export class MarsScene {
 
     // While a patch is on screen the globe stops writing depth, so crater floors that sit
     // below the sphere are not hidden by it. Pins are scaled away before that happens.
-    const patchShown = this.patch?.mesh.visible ?? false
+    const patchShown = (this.patch?.mesh.visible ?? false) || (this.outgoing?.patch.mesh.visible ?? false)
     ;(this.globe.material as ShaderMaterial).depthWrite = !patchShown
 
     this.renderer.render(this.scene, this.camera)

@@ -46,6 +46,14 @@ export function createFlight(from: Pose, to: Pose, duration: number): Flight {
   return { from, to, duration }
 }
 
+/** World units of extra camera distance per radian of arc, at the middle of a low-to-low flight. */
+const ARC_LIFT = 0.35
+
+const smoothstep = (a: number, b: number, v: number) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
 const clonePose = (p: Pose): Pose => ({ position: p.position.clone(), target: p.target.clone() })
@@ -72,8 +80,15 @@ export function sampleFlight(flight: Flight, elapsedS: number): { pose: Pose; do
 
   const d0 = from.position.length()
   const d1 = to.position.length()
-  const distance = Math.exp(Math.log(d0) + (Math.log(d1) - Math.log(d0)) * e)
-  const direction = slerpDirection(from.position.clone().normalize(), to.position.clone().normalize(), e)
+  const dir0 = from.position.clone().normalize()
+  const dir1 = to.position.clone().normalize()
+  // Between two near-surface poses the log-distance curve stays low and the camera would skim the bare globe,
+  // so lift it over the arc. When either end is in orbit the arc is already high, so no lift is added.
+  const arc = Math.acos(Math.max(-1, Math.min(1, dir0.dot(dir1))))
+  const bothLow = 1 - smoothstep(1.5, 3, Math.max(d0, d1))
+  const lift = ARC_LIFT * arc * Math.sin(Math.PI * e) * bothLow
+  const distance = Math.exp(Math.log(d0) + (Math.log(d1) - Math.log(d0)) * e) + lift
+  const direction = slerpDirection(dir0, dir1, e)
 
   return {
     pose: { position: direction.multiplyScalar(distance), target: from.target.clone().lerp(to.target, e) },
