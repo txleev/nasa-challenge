@@ -1,4 +1,4 @@
-import { ShaderMaterial } from 'three'
+import { ShaderMaterial, type Texture } from 'three'
 import type { SunUniform } from './planet'
 import { displayColor, NOISE_GLSL, PALETTE } from './shaders'
 
@@ -62,6 +62,49 @@ export function createTerrainMaterial(sun: SunUniform, spanDeg: number): ShaderM
       uDust: { value: displayColor(PALETTE.dust) },
       uOpacity: { value: 0 },
       uDetail: { value: 5 / spanRad },
+    },
+  })
+}
+
+const realFragment = /* glsl */ `
+uniform sampler2D uImage;
+uniform sampler2D uTint;
+uniform vec3 uSun;
+uniform float uOpacity;
+uniform float uEdgeFade;
+varying vec2 vUv;
+varying vec3 vWorldNormal;
+void main() {
+  // The textures are not flipped on upload, so row 0 (the north edge of the map) is at v = 0.
+  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+  float grey = texture2D(uImage, uv).r;
+  vec3 tint = texture2D(uTint, uv).rgb;
+  // The tint only supplies hue: dividing by its brightness leaves the brightness to the photo.
+  vec3 hue = mix(vec3(1.0), tint / max(dot(tint, vec3(0.299, 0.587, 0.114)), 0.05), 0.6); // 0.6: Viking colour is strongly stylised
+  vec3 albedo = hue * grey * 1.1;
+
+  // Gentle lighting. The photo already holds its own shadows (the Sun was somewhere else when it was taken), so a
+  // strong light from the scene's Sun would count shadows twice; the mesh shading only adds a little relief.
+  float diffuse = smoothstep(-0.1, 0.9, dot(normalize(vWorldNormal), uSun));
+  vec3 color = albedo * (0.6 + 0.5 * diffuse);
+
+  float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+  gl_FragColor = vec4(clamp(color, 0.0, 1.0), uOpacity * smoothstep(0.0, uEdgeFade, edge));
+}
+`
+
+/** Shading for a patch built from a site pack: grey from the photo, hue from the colour crop. */
+export function createRealTerrainMaterial(sun: SunUniform, textures: { image: Texture; tint: Texture }, edgeFade: number): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: vertex,
+    fragmentShader: realFragment,
+    transparent: true,
+    uniforms: {
+      uSun: sun,
+      uImage: { value: textures.image },
+      uTint: { value: textures.tint },
+      uOpacity: { value: 0 },
+      uEdgeFade: { value: edgeFade },
     },
   })
 }

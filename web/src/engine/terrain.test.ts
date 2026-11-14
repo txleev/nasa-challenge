@@ -61,3 +61,12 @@ it('resolves a patch for every location', async () => {
   const provider = new ProceduralTerrainProvider({ segments: 8 })
   for (const l of LOCATIONS) await expect(provider.getPatch(l)).resolves.toBeDefined()
 })
+
+it('the procedural patch reports its height field, no imagery size and a 22% edge fade', async () => {
+  const patch = await new ProceduralTerrainProvider({ segments: 8 }).getPatch(JEZERO)
+  expect(patch.metersPerPixel).toBeNull()
+  expect(patch.edgeFade).toBe(0.22)
+  expect(patch.textures).toBeUndefined()
+  expect(patch.heightAt(JEZERO.lat, JEZERO.lon)).toBeCloseTo(patch.centerHeight, 12)
+  expect(patch.heightAt(JEZERO.lat + JEZERO.spanDeg, JEZERO.lon)).toBeNull()
+})

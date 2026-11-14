@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry } from 'three'
+import { BufferAttribute, BufferGeometry, type Texture } from 'three'
 import type { FeatureKind, Location } from '../data/locations'
 import { latLonToVector3 } from '../lib/geo'
 import { MARS_RADIUS } from './constants'
@@ -70,7 +70,18 @@ export interface TerrainPatch {
   geometry: BufferGeometry
   /** World units above MARS_RADIUS at the location's centre. */
   centerHeight: number
+  /** Ground height in world units above MARS_RADIUS (exaggeration applied) at a point, or `null` outside the patch. */
+  heightAt(latDeg: number, lonDeg: number): number | null
+  /** Ground size of one imagery pixel in metres; `null` when the patch has no imagery. */
+  metersPerPixel: number | null
+  /** Photo and colour layers for a real-data patch. The patch owns them and the scene disposes them with it. */
+  textures?: { image: Texture; tint: Texture }
+  /** Fraction of the patch width faded out at each edge, so it melts into the globe. */
+  edgeFade: number
 }
+
+/** Edge fade of the procedural patch, matching its shader. */
+export const PROCEDURAL_EDGE_FADE = 0.22
 
 /** The seam where real elevation and imagery data will plug in later. */
 export interface TerrainProvider {
@@ -135,6 +146,12 @@ export class ProceduralTerrainProvider implements TerrainProvider {
     geometry.setIndex(new BufferAttribute(indices, 1))
     geometry.computeVertexNormals()
 
-    return { geometry, centerHeight: field(0, 0) * relief }
+    const lonHalf = (loc.spanDeg * lonScale) / 2
+    const heightAt = (lat: number, lon: number): number | null => {
+      const x = (lon - loc.lon) / lonHalf
+      const y = (lat - loc.lat) / (loc.spanDeg / 2)
+      return Math.abs(x) <= 1 && Math.abs(y) <= 1 ? field(x, y) * relief : null
+    }
+    return { geometry, centerHeight: field(0, 0) * relief, heightAt, metersPerPixel: null, edgeFade: PROCEDURAL_EDGE_FADE }
   }
 }
