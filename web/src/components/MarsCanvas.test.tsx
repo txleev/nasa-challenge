@@ -17,6 +17,7 @@ it('reports the 3D view as unavailable when the scene cannot be created, instead
         view={{ phase: 'orbit' }}
         hoveredId={null}
         reducedMotion={false}
+        layer="photo"
         onPick={() => {}}
         onHover={() => {}}
         onFlightEnd={() => {}}

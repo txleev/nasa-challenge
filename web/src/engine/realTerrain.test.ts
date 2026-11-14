@@ -31,7 +31,15 @@ function packFor(loc = JEZERO, overrides: Partial<SiteMeta> = {}) {
 
 const loadTexture = async () => new Texture()
 const provider = (pack = packFor(), opts: { segments?: number; maxTextureSize?: number } = {}) =>
-  new RealTerrainProvider({ segments: 8, ...opts, load: async () => pack, loadTexture })
+  new RealTerrainProvider({
+    segments: 8,
+    ...opts,
+    load: async (id) => {
+      if (id.endsWith('-ring')) throw new SitePackError('no ring in this test')
+      return pack
+    },
+    loadTexture,
+  })
 
 describe('chooseTextureSize', () => {
   it('halves until it fits', () => {
@@ -138,5 +146,78 @@ describe('FallbackTerrainProvider', () => {
     }
     expect((await new FallbackTerrainProvider(broken, procedural).getPatch(JEZERO)).metersPerPixel).toBeNull()
     vi.restoreAllMocks()
+  })
+})
+
+describe('outer ring', () => {
+  const RING = 4
+  const ringPack = (overrides: Partial<SiteMeta> = {}) =>
+    packFor(JEZERO, {
+      id: 'jezero-ring',
+      region: { lat0: JEZERO.lat, lon0: JEZERO.lon, latSpanDeg: JEZERO.spanDeg * RING, lonSpanDeg: lonSpan * RING },
+      heightSize: 8,
+      imageSize: 2048,
+      exaggeration: 7, // ignored: the ring follows the site map so the two meet
+      ...overrides,
+    })
+  const withRing = (ring: Promise<SitePack>) =>
+    new RealTerrainProvider({
+      segments: 8,
+      ringSegments: 8,
+      load: (id) => (id === 'jezero-ring' ? ring : Promise.resolve(packFor())),
+      loadTexture,
+    })
+
+  it('loads <id>-ring and builds it with the site map exaggeration', async () => {
+    const rp = ringPack()
+    const patch = await withRing(Promise.resolve(rp)).getPatch(JEZERO)
+    expect(patch.ring).toBeDefined()
+    const pos = patch.ring!.geometry.getAttribute('position')
+    expect(pos.count).toBe(81)
+    // The corner is far outside the site map, so it is not sunk.
+    const lat = JEZERO.lat - (JEZERO.spanDeg * RING) / 2
+    const lon = JEZERO.lon - (lonSpan * RING) / 2
+    const corner = new Vector3().fromBufferAttribute(pos, 0)
+    expect(corner.length()).toBeCloseTo(MARS_RADIUS + (EXAGGERATION * rp.heightAtMetres(lat, lon)!) / (MARS_RADIUS_KM * 1000), 6)
+  })
+
+  it('sinks under the middle of the site map so the sharper map is always on top', async () => {
+    const rp = ringPack()
+    const patch = await withRing(Promise.resolve(rp)).getPatch(JEZERO)
+    const centre = new Vector3().fromBufferAttribute(patch.ring!.geometry.getAttribute('position'), 4 * 9 + 4)
+    const unsunk = MARS_RADIUS + (EXAGGERATION * rp.heightAtMetres(JEZERO.lat, JEZERO.lon)!) / (MARS_RADIUS_KM * 1000)
+    expect(centre.length()).toBeLessThan(unsunk - 1e-6)
+  })
+
+  it('is optional: a missing ring pack leaves the site map as it was', async () => {
+    const patch = await withRing(Promise.reject(new SitePackError('404'))).getPatch(JEZERO)
+    expect(patch.ring).toBeUndefined()
+    expect(patch.textures).toBeDefined()
+  })
+
+  it('is dropped when it is not centred on the site', async () => {
+    const off = ringPack({ region: { lat0: JEZERO.lat + 1, lon0: JEZERO.lon, latSpanDeg: JEZERO.spanDeg * RING, lonSpanDeg: lonSpan * RING } })
+    const patch = await withRing(Promise.resolve(off)).getPatch(JEZERO)
+    expect(patch.ring).toBeUndefined()
+  })
+
+  it('answers heightAt outside the site map from the ring', async () => {
+    const rp = ringPack()
+    const patch = await withRing(Promise.resolve(rp)).getPatch(JEZERO)
+    const lat = JEZERO.lat + JEZERO.spanDeg * 1.5
+    expect(patch.heightAt(lat, JEZERO.lon)).toBeCloseTo((EXAGGERATION * rp.heightAtMetres(lat, JEZERO.lon)!) / (MARS_RADIUS_KM * 1000), 9)
+    expect(patch.heightAt(JEZERO.lat + JEZERO.spanDeg * 5, JEZERO.lon)).toBeNull()
+  })
+
+  it('gives every vertex its height in metres and a height range covering map and ring, for the elevation layer', async () => {
+    const rp = ringPack({ heightMinM: -4000, heightMaxM: 500 })
+    const patch = await withRing(Promise.resolve(rp)).getPatch(JEZERO)
+    const h = patch.geometry.getAttribute('aHeight')
+    expect(h.count).toBe(81)
+    expect(h.getX(4 * 9 + 4)).toBeCloseTo(packFor().heightAtMetres(JEZERO.lat, JEZERO.lon)!, 1)
+    expect(patch.ring!.geometry.getAttribute('aHeight').count).toBe(81)
+    const all = [patch.geometry, patch.ring!.geometry].flatMap((g) => Array.from(g.getAttribute('aHeight').array as Float32Array))
+    expect(patch.heightRange!.min).toBeLessThanOrEqual(Math.min(...all))
+    expect(patch.heightRange!.max).toBeGreaterThanOrEqual(Math.max(...all))
   })
 })

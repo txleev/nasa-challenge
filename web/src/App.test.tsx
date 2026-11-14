@@ -6,8 +6,9 @@ import { formatCoords } from './lib/geo'
 import { hasWebGL } from './lib/webgl'
 
 vi.mock('./components/MarsCanvas', () => ({
-  MarsCanvas: (props: { onFlightEnd: () => void; onUnavailable: () => void }) => (
+  MarsCanvas: (props: { onFlightEnd: () => void; onUnavailable: () => void; layer: string }) => (
     <>
+      <output aria-label="scene layer">{props.layer}</output>
       <button onClick={props.onFlightEnd}>finish flight</button>
       <button onClick={props.onUnavailable}>scene failed</button>
     </>
@@ -104,7 +105,7 @@ it('moves keyboard focus to Back to orbit on descent, and to the place on return
 
 it('shows the pan and zoom hint on the surface only', async () => {
   render(<App />)
-  const hint = () => screen.queryByText('Drag to move. Scroll or pinch to zoom.')
+  const hint = () => screen.queryByText('Drag to move. Scroll or pinch to zoom. Right-drag or twist to turn.')
   expect(hint()).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
   expect(hint()).not.toBeInTheDocument()
@@ -127,4 +128,30 @@ it('credits nothing misleading when 3D is unavailable', () => {
   vi.mocked(hasWebGL).mockReturnValue(false)
   render(<App />)
   expect(screen.queryByText(/Viking MDIM/)).not.toBeInTheDocument()
+})
+
+
+it('switches the surface between the photo and the elevation layer', async () => {
+  render(<App />)
+  const layers = () => screen.queryByRole('group', { name: 'Map layer' })
+  expect(layers()).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  const photo = screen.getByRole('button', { name: 'Photo' })
+  const elevation = screen.getByRole('button', { name: 'Elevation' })
+  expect(photo).toHaveAttribute('aria-pressed', 'true')
+  expect(elevation).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByLabelText('scene layer')).toHaveTextContent('photo')
+  await userEvent.click(elevation)
+  expect(elevation).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByLabelText('scene layer')).toHaveTextContent('elevation')
+  await userEvent.click(back()!)
+  expect(layers()).not.toBeInTheDocument()
+})
+
+it('offers no layers without WebGL, since there is no map to colour', async () => {
+  vi.mocked(hasWebGL).mockReturnValue(false)
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
+  expect(screen.queryByRole('group', { name: 'Map layer' })).not.toBeInTheDocument()
 })

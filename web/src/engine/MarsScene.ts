@@ -40,13 +40,14 @@ import {
   navLimits,
   panByPixels,
   poseForNav,
+  rotateBy,
   smoothNav,
   zoomBy,
   type NavLimits,
   type NavState,
 } from './surfaceNav'
 import { ProceduralTerrainProvider, type TerrainPatch, type TerrainProvider } from './terrain'
-import { createRealTerrainMaterial, createTerrainMaterial } from './terrainMaterial'
+import { createRealTerrainMaterial, setTerrainLayer, type TerrainLayerName, createTerrainMaterial } from './terrainMaterial'
 import { TiledGlobe } from './tiledGlobe'
 
 const IDLE_RESUME_MS = 2500
@@ -54,6 +55,9 @@ const IDLE_RESUME_MS = 2500
 const KEY_PAN_PX = 80
 const KEY_ZOOM_IN = 0.8
 const KEY_ZOOM_OUT = 1.25
+/** Keyboard spin step (Q and E), and spin per pixel of a right-button or Shift drag. */
+const KEY_TURN_RAD = Math.PI / 12
+const SPIN_PER_PX = 0.006
 const WHEEL_ZOOM_PER_DELTA = 0.0015
 /** How quickly the camera follows the ground height under the view centre, per second. */
 const GROUND_FOLLOW_PER_SECOND = 10
@@ -80,6 +84,8 @@ interface ActivePatch {
   centerHeight: number
   /** The provider's patch: ground heights, imagery size, and the textures this scene must dispose. */
   terrain: TerrainPatch
+  /** The coarser outer ring around the patch, drawn underneath it; null when none was baked. */
+  ringMesh: Mesh<BufferGeometry, ShaderMaterial> | null
 }
 
 /** The previous place's terrain, kept on screen while the camera leaves it. */
@@ -131,14 +137,18 @@ export class MarsScene {
   private outgoing: OutgoingPatch | null = null
 
   // Surface navigation (mode 'surface' only). `navTarget` is where input wants the view; `navShown` eases toward it.
-  private navTarget: NavState = { lat: 0, lon: 0, altitude: 1 }
-  private navShown: NavState = { lat: 0, lon: 0, altitude: 1 }
+  private navTarget: NavState = { lat: 0, lon: 0, altitude: 1, heading: 0 }
+  private navShown: NavState = { lat: 0, lon: 0, altitude: 1, heading: 0 }
   private navLimits: NavLimits | null = null
   private groundShown = 0
   /** The camera's up direction at the surface; flights blend toward it, so leaving a panned view does not jump. */
   private readonly surfaceUp = new Vector3(0, 1, 0)
   private readonly pointers = new Map<number, { x: number; y: number }>()
   private pinchDistance = 0
+  private pinchAngle = 0
+  /** A one-pointer drag pans, or spins when it started with the right button or Shift held. */
+  private dragSpins = false
+  private layer: TerrainLayerName = 'photo'
   private clip = { near: 0.01, far: 200 }
 
   constructor(
@@ -197,6 +207,7 @@ export class MarsScene {
     canvas.addEventListener('pointercancel', this.onPointerCancel)
     canvas.addEventListener('wheel', this.onWheel, { passive: false })
     window.addEventListener('keydown', this.onKeyDown)
+    canvas.addEventListener('contextmenu', this.onContextMenu)
 
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(canvas)
@@ -262,6 +273,7 @@ export class MarsScene {
     this.canvas.removeEventListener('pointercancel', this.onPointerCancel)
     this.canvas.removeEventListener('wheel', this.onWheel)
     window.removeEventListener('keydown', this.onKeyDown)
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu)
     this.controls.dispose()
     this.tiledGlobe?.dispose()
     this.scene.traverse((object: Object3D) => {
@@ -312,29 +324,55 @@ export class MarsScene {
     const terrain = await this.terrain.getPatch(loc)
     const { geometry, centerHeight } = terrain
     if (token !== this.flightToken) {
-      geometry.dispose()
-      terrain.textures?.image.dispose()
-      terrain.textures?.tint.dispose()
+      disposeTerrain(terrain)
       return null
     }
+    const range = terrain.heightRange ?? { min: 0, max: 1 }
     const material = terrain.textures
-      ? createRealTerrainMaterial(this.sun, terrain.textures, terrain.edgeFade)
+      ? createRealTerrainMaterial(this.sun, terrain.textures, terrain.edgeFade, range)
       : createTerrainMaterial(this.sun, loc.spanDeg)
-    const mesh = new Mesh(geometry, material)
-    mesh.renderOrder = 1
-    mesh.frustumCulled = false
-    mesh.visible = false
-    this.scene.add(mesh)
-    this.patch = { loc, mesh, centerHeight, terrain }
+    // The ring draws first and the sharper site map over it.
+    const ringMesh = terrain.ring ? this.addTerrainMesh(terrain.ring.geometry, createRealTerrainMaterial(this.sun, terrain.ring.textures, terrain.ring.edgeFade, range), 1) : null
+    const mesh = this.addTerrainMesh(geometry, material, 2)
+    this.patch = { loc, mesh, centerHeight, terrain, ringMesh }
     return centerHeight
   }
 
+  private addTerrainMesh(geometry: BufferGeometry, material: ShaderMaterial, renderOrder: number): Mesh<BufferGeometry, ShaderMaterial> {
+    setTerrainLayer(material, this.layer)
+    const mesh = new Mesh(geometry, material)
+    mesh.renderOrder = renderOrder
+    mesh.frustumCulled = false
+    mesh.visible = false
+    this.scene.add(mesh)
+    return mesh
+  }
+
   private disposePatch(patch: ActivePatch): void {
-    this.scene.remove(patch.mesh)
-    patch.mesh.geometry.dispose()
-    patch.mesh.material.dispose()
-    patch.terrain.textures?.image.dispose()
-    patch.terrain.textures?.tint.dispose()
+    for (const mesh of [patch.mesh, patch.ringMesh]) {
+      if (!mesh) continue
+      this.scene.remove(mesh)
+      mesh.material.dispose()
+    }
+    disposeTerrain(patch.terrain)
+  }
+
+  /** Shows the photo or the elevation colours on the surface (site map and ring). */
+  setLayer(layer: TerrainLayerName): void {
+    this.layer = layer
+    for (const p of [this.patch, this.outgoing?.patch]) {
+      if (!p) continue
+      setTerrainLayer(p.mesh.material, layer)
+      if (p.ringMesh) setTerrainLayer(p.ringMesh.material, layer)
+    }
+  }
+
+  private static setMeshOpacity(patch: ActivePatch, opacity: number): void {
+    for (const mesh of [patch.mesh, patch.ringMesh]) {
+      if (!mesh) continue
+      mesh.material.uniforms.uOpacity.value = opacity
+      mesh.visible = opacity > 0.001
+    }
   }
 
   private removePatch(): void {
@@ -359,17 +397,14 @@ export class MarsScene {
 
   private setPatchOpacity(opacity: number): void {
     this.patchOpacity = opacity
-    if (!this.patch) return
-    this.patch.mesh.material.uniforms.uOpacity.value = opacity
-    this.patch.mesh.visible = opacity > 0.001
+    if (this.patch) MarsScene.setMeshOpacity(this.patch, opacity)
   }
 
   private fadeOutgoing(t: number): void {
     const out = this.outgoing
     if (!out) return
     const opacity = out.startOpacity * (1 - smoothstep(0, 0.4, t))
-    out.patch.mesh.material.uniforms.uOpacity.value = opacity
-    out.patch.mesh.visible = opacity > 0.001
+    MarsScene.setMeshOpacity(out.patch, opacity)
     if (t >= 0.4) this.disposeOutgoing()
   }
 
@@ -463,7 +498,7 @@ export class MarsScene {
     this.navShown = smoothNav(this.navShown, this.navTarget, dt, this.reducedMotion)
     const ground = patch.terrain.heightAt(this.navShown.lat, this.navShown.lon) ?? this.groundShown
     this.groundShown += (ground - this.groundShown) * (this.reducedMotion ? 1 : Math.min(1, dt * GROUND_FOLLOW_PER_SECOND))
-    const pose = poseForNav(this.navShown, this.groundShown)
+    const pose = poseForNav(this.navShown, this.groundShown, patch.terrain.heightAt)
     this.surfaceUp.copy(surfaceFrame(this.navShown.lat, this.navShown.lon).up)
     this.cameraUpBlend = 1
     this.applyPose(pose)
@@ -504,7 +539,11 @@ export class MarsScene {
     if (!this.navigating) return
     capturePointer(this.canvas, event.pointerId)
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (this.pointers.size === 2) this.pinchDistance = this.currentPinchDistance()
+    if (this.pointers.size === 1) this.dragSpins = event.button === 2 || event.shiftKey
+    if (this.pointers.size === 2) {
+      this.pinchDistance = this.currentPinchDistance()
+      this.pinchAngle = this.currentPinchAngle()
+    }
   }
 
   private currentPinchDistance(): number {
@@ -512,17 +551,35 @@ export class MarsScene {
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
   }
 
+  private currentPinchAngle(): number {
+    const [a, b] = [...this.pointers.values()]
+    return a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0
+  }
+
+  private spinNav(radians: number): void {
+    if (this.navLimits) this.navTarget = rotateBy(this.navTarget, radians)
+  }
+
   private readonly onPointerMove = (event: PointerEvent): void => {
     const previous = this.pointers.get(event.pointerId)
     if (previous && this.navigating) {
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
       if (this.pointers.size === 1) {
-        this.panBy(event.clientX - previous.x, event.clientY - previous.y)
+        // Spinning: drag right and the ground turns right with the pointer.
+        if (this.dragSpins) this.spinNav(-(event.clientX - previous.x) * SPIN_PER_PX)
+        else this.panBy(event.clientX - previous.x, event.clientY - previous.y)
       } else if (this.pointers.size === 2) {
         const distance = this.currentPinchDistance()
         // Fingers apart (distance grows) means zoom in, so the altitude shrinks by the inverse ratio.
         if (distance > 0 && this.pinchDistance > 0) this.zoomNav(this.pinchDistance / distance)
         this.pinchDistance = distance
+        // A twist turns the ground with the fingers (screen angles grow clockwise, headings too).
+        const angle = this.currentPinchAngle()
+        let turn = angle - this.pinchAngle
+        if (turn > Math.PI) turn -= 2 * Math.PI
+        if (turn < -Math.PI) turn += 2 * Math.PI
+        this.spinNav(-turn)
+        this.pinchAngle = angle
       }
       return
     }
@@ -555,6 +612,10 @@ export class MarsScene {
       case '=': this.zoomNav(KEY_ZOOM_IN); break
       case '-':
       case '_': this.zoomNav(KEY_ZOOM_OUT); break
+      case 'q':
+      case 'Q': this.spinNav(-KEY_TURN_RAD); break
+      case 'e':
+      case 'E': this.spinNav(KEY_TURN_RAD); break
       default: return
     }
     event.preventDefault()
@@ -569,6 +630,11 @@ export class MarsScene {
     if (!down || !isClick(down, { x: event.clientX, y: event.clientY })) return
     const id = this.pickAt(event.clientX, event.clientY)
     if (id) this.events.onPick(id)
+  }
+
+  /** On the surface the right button spins the view, so the browser menu stays away. */
+  private readonly onContextMenu = (event: Event): void => {
+    if (this.navigating) event.preventDefault()
   }
 
   private readonly onPointerLeave = (): void => {
@@ -623,9 +689,19 @@ export class MarsScene {
 
     // While a patch is on screen the globe stops writing depth, so crater floors that sit
     // below the sphere are not hidden by it. Pins are scaled away before that happens.
-    const patchShown = (this.patch?.mesh.visible ?? false) || (this.outgoing?.patch.mesh.visible ?? false)
+    const patchShown = [this.patch, this.outgoing?.patch].some((p) => (p?.mesh.visible ?? false) || (p?.ringMesh?.visible ?? false))
     ;(this.globe.material as ShaderMaterial).depthWrite = !patchShown
 
     this.renderer.render(this.scene, this.camera)
   }
+}
+
+/** Frees everything a provider's patch owns: geometries and textures of the patch and its ring. */
+function disposeTerrain(terrain: TerrainPatch): void {
+  terrain.geometry.dispose()
+  terrain.textures?.image.dispose()
+  terrain.textures?.tint.dispose()
+  terrain.ring?.geometry.dispose()
+  terrain.ring?.textures.image.dispose()
+  terrain.ring?.textures.tint.dispose()
 }

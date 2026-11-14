@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Credits } from './components/Credits'
 import { Dossier } from './components/Dossier'
 import { Fallback } from './components/Fallback'
+import { LayerSwitch } from './components/LayerSwitch'
 import { Letterbox } from './components/Letterbox'
 import { MarsCanvas } from './components/MarsCanvas'
 import { PlaceList } from './components/PlaceList'
@@ -10,6 +11,7 @@ import { CREDITS } from './data/credits'
 import { getLocation, LOCATIONS } from './data/locations'
 import { STRINGS } from './data/strings'
 import { useReducedMotion } from './hooks/useReducedMotion'
+import type { TerrainLayerName } from './engine/terrainMaterial'
 import { hasWebGL } from './lib/webgl'
 import { INITIAL_VIEW, viewReducer } from './lib/viewMachine'
 
@@ -17,6 +19,7 @@ export default function App() {
   const [view, dispatch] = useReducer(viewReducer, INITIAL_VIEW)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [webgl, setWebgl] = useState(hasWebGL)
+  const [layer, setLayer] = useState<TerrainLayerName>('photo')
   const reducedMotion = useReducedMotion()
   const backRef = useRef<HTMLButtonElement>(null)
 
@@ -54,6 +57,7 @@ export default function App() {
           view={view}
           hoveredId={hoveredId}
           reducedMotion={reducedMotion}
+          layer={layer}
           onPick={select}
           onHover={setHoveredId}
           onFlightEnd={() => dispatch({ type: 'flightDone' })}
@@ -81,7 +85,9 @@ export default function App() {
       {view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
       {webgl && view.phase === 'surface' && <p className="surface-hint">{STRINGS.surfaceHint}</p>}
       {webgl && location && <TitleCard key={location.id} location={location} />}
-      {location && view.phase === 'surface' && <Dossier location={location} />}
+      {location && view.phase === 'surface' && (
+        <Dossier location={location}>{webgl && <LayerSwitch value={layer} onChange={setLayer} />}</Dossier>
+      )}
       {webgl && creditLine && <Credits lines={[creditLine]} surface={view.phase === 'surface'} />}
       {showBack && (
         <button ref={backRef} type="button" className="back" onClick={() => dispatch({ type: 'back' })}>

@@ -72,29 +72,68 @@ uniform sampler2D uTint;
 uniform vec3 uSun;
 uniform float uOpacity;
 uniform float uEdgeFade;
+uniform float uLayer;
+uniform float uHeightMin;
+uniform float uHeightMax;
+varying float vHeight;
 varying vec2 vUv;
 varying vec3 vWorldNormal;
-void main() {
-  // The textures are not flipped on upload, so row 0 (the north edge of the map) is at v = 0.
-  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-  float grey = texture2D(uImage, uv).r;
-  vec3 tint = texture2D(uTint, uv).rgb;
-  // The tint only supplies hue: dividing by its brightness leaves the brightness to the photo.
-  vec3 hue = mix(vec3(1.0), tint / max(dot(tint, vec3(0.299, 0.587, 0.114)), 0.05), 0.6); // 0.6: Viking colour is strongly stylised
-  vec3 albedo = hue * grey * 1.1;
 
-  // Gentle lighting. The photo already holds its own shadows (the Sun was somewhere else when it was taken), so a
-  // strong light from the scene's Sun would count shadows twice; the mesh shading only adds a little relief.
+// Elevation colours, low to high: deep blue, cyan, green, yellow, orange, brown, white (as on MOLA maps).
+vec3 elevationColour(float t) {
+  vec3 c0 = vec3(0.10, 0.18, 0.48);
+  vec3 c1 = vec3(0.12, 0.55, 0.75);
+  vec3 c2 = vec3(0.30, 0.68, 0.36);
+  vec3 c3 = vec3(0.90, 0.84, 0.36);
+  vec3 c4 = vec3(0.88, 0.52, 0.22);
+  vec3 c5 = vec3(0.55, 0.30, 0.20);
+  vec3 c6 = vec3(0.96, 0.95, 0.93);
+  float x = clamp(t, 0.0, 1.0) * 6.0;
+  if (x < 1.0) return mix(c0, c1, x);
+  if (x < 2.0) return mix(c1, c2, x - 1.0);
+  if (x < 3.0) return mix(c2, c3, x - 2.0);
+  if (x < 4.0) return mix(c3, c4, x - 3.0);
+  if (x < 5.0) return mix(c4, c5, x - 4.0);
+  return mix(c5, c6, x - 5.0);
+}
+
+void main() {
   float diffuse = smoothstep(-0.1, 0.9, dot(normalize(vWorldNormal), uSun));
-  vec3 color = albedo * (0.6 + 0.5 * diffuse);
+  vec3 color;
+  if (uLayer < 0.5) {
+    // The textures are not flipped on upload, so row 0 (the north edge of the map) is at v = 0.
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    float grey = texture2D(uImage, uv).r;
+    vec3 tint = texture2D(uTint, uv).rgb;
+    // The tint only supplies hue: dividing by its brightness leaves the brightness to the photo.
+    vec3 hue = mix(vec3(1.0), tint / max(dot(tint, vec3(0.299, 0.587, 0.114)), 0.05), 0.6); // 0.6: Viking colour is strongly stylised
+    vec3 albedo = hue * grey * 1.1;
+    // Gentle lighting. The photo already holds its own shadows (the Sun was somewhere else when it was taken), so a
+    // strong light from the scene's Sun would count shadows twice; the mesh shading only adds a little relief.
+    color = albedo * (0.6 + 0.5 * diffuse);
+  } else {
+    // Elevation: colour by real height, with full shading so slopes read clearly (there is no photo shadow to double).
+    vec3 albedo = elevationColour((vHeight - uHeightMin) / (uHeightMax - uHeightMin));
+    color = albedo * (0.25 + 0.95 * diffuse);
+  }
 
   float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), uOpacity * smoothstep(0.0, uEdgeFade, edge));
 }
 `
 
-/** Shading for a patch built from a site pack: grey from the photo, hue from the colour crop. */
-export function createRealTerrainMaterial(sun: SunUniform, textures: { image: Texture; tint: Texture }, edgeFade: number): ShaderMaterial {
+export type TerrainLayerName = 'photo' | 'elevation'
+
+/**
+ * Shading for a patch or ring built from a site pack. Photo layer: grey from the photo, hue from the colour crop.
+ * Elevation layer: colours by real height (`aHeight`, metres) over `heightRange`.
+ */
+export function createRealTerrainMaterial(
+  sun: SunUniform,
+  textures: { image: Texture; tint: Texture },
+  edgeFade: number,
+  heightRange: { min: number; max: number },
+): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: realFragment,
@@ -105,6 +144,15 @@ export function createRealTerrainMaterial(sun: SunUniform, textures: { image: Te
       uTint: { value: textures.tint },
       uOpacity: { value: 0 },
       uEdgeFade: { value: edgeFade },
+      uLayer: { value: 0 },
+      uHeightMin: { value: heightRange.min },
+      uHeightMax: { value: Math.max(heightRange.max, heightRange.min + 1) },
     },
   })
+}
+
+/** Shows the photo or the elevation colours. Materials without layers (procedural) are left alone. */
+export function setTerrainLayer(material: ShaderMaterial, layer: TerrainLayerName): void {
+  const uniform = material.uniforms.uLayer
+  if (uniform) uniform.value = layer === 'elevation' ? 1 : 0
 }

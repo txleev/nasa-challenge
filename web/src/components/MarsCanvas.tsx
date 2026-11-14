@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { getLocation } from '../data/locations'
 import { MarsScene } from '../engine/MarsScene'
+import type { TerrainLayerName } from '../engine/terrainMaterial'
 import type { ViewState } from '../lib/viewMachine'
 
 export interface MarsCanvasProps {
   view: ViewState
   hoveredId: string | null
   reducedMotion: boolean
+  /** What the surface shows: the photo or the elevation colours. */
+  layer: TerrainLayerName
   onPick(id: string): void
   onHover(id: string | null): void
   onFlightEnd(): void
@@ -25,7 +28,7 @@ export function MarsCanvas(props: MarsCanvasProps) {
     latest.current = props
   })
 
-  const { view, hoveredId, reducedMotion } = props
+  const { view, hoveredId, reducedMotion, layer } = props
 
   useEffect(() => {
     let scene: MarsScene
@@ -55,6 +58,7 @@ export function MarsCanvas(props: MarsCanvasProps) {
 
   useEffect(() => sceneRef.current?.setHovered(hoveredId), [hoveredId])
   useEffect(() => sceneRef.current?.setReducedMotion(reducedMotion), [reducedMotion])
+  useEffect(() => sceneRef.current?.setLayer(layer), [layer])
 
   useEffect(() => {
     const scene = sceneRef.current

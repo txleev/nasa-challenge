@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from tools.bake_site import check_budget, delta_encode, quantize_heights, file_extent, region_bounds, source_window
+from tools.bake_site import site_point, check_budget, delta_encode, quantize_heights, file_extent, region_bounds, source_window
 
 
 class RegionBoundsTest(unittest.TestCase):
@@ -120,3 +120,19 @@ class BudgetTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SitePointTest(unittest.TestCase):
+    FEATURES = {"gale": {"lat": -5.4, "lon": 137.8}, "jezero": {"lat": 18.4, "lon": 77.5}}
+
+    def test_site_uses_its_gazetteer_point(self):
+        sites = {"gale": {}}
+        self.assertEqual(site_point("gale", sites, self.FEATURES), {"lat": -5.4, "lon": 137.8})
+
+    def test_anchor_replaces_the_gazetteer_point(self):
+        sites = {"jezero": {"anchor": {"lat": 18.466, "lon": 77.4295}}}
+        self.assertEqual(site_point("jezero", sites, self.FEATURES), {"lat": 18.466, "lon": 77.4295})
+
+    def test_ring_is_centred_where_its_site_is_including_the_anchor(self):
+        sites = {"jezero": {"anchor": {"lat": 18.466, "lon": 77.4295}}, "jezero-ring": {"centreOf": "jezero"}}
+        self.assertEqual(site_point("jezero-ring", sites, self.FEATURES), {"lat": 18.466, "lon": 77.4295})

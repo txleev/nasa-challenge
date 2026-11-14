@@ -199,6 +199,35 @@ button:focus-visible {
   transform: translateY(-50%);
 }
 
+/* Map layer: two toggle buttons at the top of the dossier. */
+.layer-switch {
+  display: inline-flex;
+  margin: 0 0 1rem;
+  border: 1px solid color-mix(in srgb, var(--dust) 60%, transparent);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.layer-switch button {
+  padding: 0.35rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--frost);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.layer-switch button[aria-pressed='true'] {
+  background: var(--halo);
+  color: var(--basalt);
+}
+
+.layer-switch button:focus-visible {
+  outline: 2px solid var(--halo);
+  outline-offset: -2px;
+}
+
 .dossier-tagline {
   margin: 0 0 1rem;
   font-size: 1.15rem;

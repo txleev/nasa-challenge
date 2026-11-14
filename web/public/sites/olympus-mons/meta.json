@@ -10,7 +10,7 @@
   "imageSize": 4096,
   "heightMinM": -2777.0,
   "heightMaxM": 21205.0,
-  "exaggeration": 2,
+  "exaggeration": 2.5,
   "encoding": "delta",
   "sources": {
     "elevation": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, baked at 341.8 m/px)",

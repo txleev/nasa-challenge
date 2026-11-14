@@ -8,7 +8,7 @@ export const CREDITS: { globe: string; sites: Record<string, string> } = {
     'olympus-mons':
       'Photo: MRO CTX mosaic (Robbins 2023, NASA / MSSS). Heights: HRSC-MOLA DEM (DLR / ESA / NASA / USGS). Colour: Viking MDIM 2.1 (NASA / USGS).',
     jezero:
-      'Photo and heights: Mars 2020 terrain-relative-navigation CTX products (USGS / NASA / MSSS). Colour: Viking MDIM 2.1 (NASA / USGS).',
+      'Photo and heights: Mars 2020 terrain-relative-navigation CTX products (USGS / NASA / MSSS). Surroundings: MRO CTX mosaic (Robbins 2023) and HRSC-MOLA DEM. Colour: Viking MDIM 2.1 (NASA / USGS).',
     gale: 'Photo: MRO CTX mosaic (Robbins 2023, NASA / MSSS). Heights: HRSC-MOLA DEM (DLR / ESA / NASA / USGS). Colour: Viking MDIM 2.1 (NASA / USGS).',
   },
 }

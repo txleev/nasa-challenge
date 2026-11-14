@@ -294,10 +294,18 @@ def write_webp_within(path: Path, array: np.ndarray, max_bytes: int) -> int:
     raise ValueError(f"{path} is still {path.stat().st_size / 1e6:.2f} MB at quality {WEBP_QUALITIES[-1]}")
 
 
+def site_point(site_id: str, sites: dict, features: dict) -> dict:
+    """Centre of a map: the site's anchor or Gazetteer point. A ring ("centreOf") is centred where its site is."""
+    config = sites[site_id]
+    if "centreOf" in config:
+        return site_point(config["centreOf"], sites, features)
+    return config.get("anchor", features[site_id])
+
+
 def bake_site(site_id: str) -> None:
-    config = json.loads(SITES.read_text())[site_id]
-    feature = json.loads(GAZETTEER.read_text())["features"][site_id]
-    point = config.get("anchor", feature)
+    sites = json.loads(SITES.read_text())
+    config = sites[site_id]
+    point = site_point(site_id, sites, json.loads(GAZETTEER.read_text())["features"])
     bounds = region_bounds(point["lat"], point["lon"], config["regionKm"])
     height_size, image_size = config["heightSize"], config["imageSize"]
     folder = OUT / site_id

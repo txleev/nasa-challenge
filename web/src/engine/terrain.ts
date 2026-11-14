@@ -65,6 +65,13 @@ export function heightField(kind: FeatureKind): (x: number, y: number) => number
   }
 }
 
+/** A second, coarser surface drawn around a patch (the outer ring). The patch owns its geometry and textures. */
+export interface TerrainLayer {
+  geometry: BufferGeometry
+  textures: { image: Texture; tint: Texture }
+  edgeFade: number
+}
+
 export interface TerrainPatch {
   /** Vertices lie on the planet in world space, so no transform is needed. */
   geometry: BufferGeometry
@@ -78,6 +85,10 @@ export interface TerrainPatch {
   textures?: { image: Texture; tint: Texture }
   /** Fraction of the patch width faded out at each edge, so it melts into the globe. */
   edgeFade: number
+  /** Lowest and highest real height in metres over the patch and its ring (geometry has `aHeight`), for elevation colours. */
+  heightRange?: { min: number; max: number }
+  /** The coarser surface around the patch, when one was baked. */
+  ring?: TerrainLayer
 }
 
 /** Edge fade of the procedural patch, matching its shader. */

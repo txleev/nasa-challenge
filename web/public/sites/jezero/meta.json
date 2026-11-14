@@ -10,7 +10,7 @@
   "imageSize": 4096,
   "heightMinM": -2710.6904296875,
   "heightMaxM": -1515.6314697265625,
-  "exaggeration": 2,
+  "exaggeration": 4,
   "encoding": "delta",
   "sources": {
     "elevation": "Mars 2020 terrain-relative-navigation CTX DTM, 20 m (JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif, 20 m/px native, baked at 14.6 m/px)",
