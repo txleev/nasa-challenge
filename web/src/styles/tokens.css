@@ -1,0 +1,33 @@
+:root {
+  --twilight: #0c1822; /* page background */
+  --basalt: #1b2b38; /* panels, letterbox bars */
+  --frost: #dde7ec; /* primary text */
+  --dust: #c99a6b; /* secondary text, terrain highlights */
+  --regolith: #a8482f; /* planet surface only */
+  --halo: #8fcbea; /* pins, focus ring, atmosphere rim */
+
+  --font-display: 'Young Serif', Georgia, serif;
+  --font-body: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--twilight);
+  color: var(--frost);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow: hidden;
+}
