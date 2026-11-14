@@ -1,3 +1,8 @@
+:root {
+  --bar-height: max(3.25rem, 9vh);
+  --gutter: 2rem;
+}
+
 .stage {
   position: relative;
   width: 100%;
@@ -12,4 +17,295 @@
   width: 100%;
   height: 100%;
   touch-action: none;
+}
+
+/* Every interactive element gets the same visible focus ring. */
+button:focus-visible {
+  outline: 2px solid var(--halo);
+  outline-offset: 3px;
+}
+
+.brand {
+  position: absolute;
+  top: var(--gutter);
+  left: var(--gutter);
+  z-index: 20;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--frost);
+}
+
+/* Orbit: quiet list of places on the right */
+.place-list {
+  position: absolute;
+  top: var(--gutter);
+  right: var(--gutter);
+  z-index: 20;
+}
+
+.place-list ul {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-list button {
+  position: relative;
+  padding: 0.45rem 0.9rem 0.45rem 1.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--frost);
+  font: inherit;
+  font-size: 1.05rem;
+  text-align: right;
+  cursor: pointer;
+}
+
+/* The dot echoes the pin on the globe: it lights when the pin or the name is hovered or active. */
+.place-list button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.35rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--halo);
+  transform: translateY(-50%) scale(0);
+}
+
+.place-list button:hover,
+.place-list button[data-hovered='true'],
+.place-list button[aria-current='true'] {
+  color: var(--halo);
+}
+
+.place-list button:hover::before,
+.place-list button[data-hovered='true']::before,
+.place-list button[aria-current='true']::before {
+  transform: translateY(-50%) scale(1);
+}
+
+.hint {
+  position: absolute;
+  bottom: var(--gutter);
+  left: var(--gutter);
+  z-index: 20;
+  margin: 0;
+  color: var(--dust);
+  font-size: 0.95rem;
+}
+
+/* Surface: letterbox bars close in */
+.letterbox {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.letterbox .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: var(--basalt);
+  transition: height 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.letterbox .top {
+  top: 0;
+}
+
+.letterbox .bottom {
+  bottom: 0;
+}
+
+.letterbox[data-closed='true'] .bar {
+  height: var(--bar-height);
+}
+
+/* The one memorable moment: the place name tightens from wide to normal spacing. */
+.title-card {
+  position: absolute;
+  bottom: calc(var(--bar-height) + var(--gutter));
+  left: var(--gutter);
+  z-index: 20;
+  max-width: calc(100% - 2 * var(--gutter));
+}
+
+.title-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 7vw, 5rem);
+  font-weight: 400;
+  line-height: 1.05;
+  animation: title-tighten 1.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.title-card p {
+  margin: 0.4rem 0 0;
+  color: var(--dust);
+  font-size: 1.05rem;
+}
+
+@keyframes title-tighten {
+  from {
+    letter-spacing: 0.22em;
+    opacity: 0;
+  }
+  to {
+    letter-spacing: 0;
+    opacity: 1;
+  }
+}
+
+.dossier {
+  position: absolute;
+  top: 50%;
+  right: var(--gutter);
+  z-index: 20;
+  width: min(22rem, calc(100% - 2 * var(--gutter)));
+  padding: 1.25rem 1.5rem;
+  border-left: 2px solid var(--halo);
+  background: color-mix(in srgb, var(--basalt) 92%, transparent);
+  transform: translateY(-50%);
+}
+
+.dossier-tagline {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  line-height: 1.45;
+}
+
+.dossier h3 {
+  margin: 0 0 0.5rem;
+  color: var(--dust);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.dossier dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.dossier dt {
+  color: var(--dust);
+  font-size: 0.9rem;
+}
+
+.dossier dd {
+  margin: 0;
+}
+
+.back {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 30;
+  height: var(--bar-height);
+  padding: 0 1.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--frost);
+  font: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.back:hover {
+  color: var(--halo);
+}
+
+/* No WebGL: the list and dossier carry the whole experience. */
+.fallback {
+  position: absolute;
+  top: calc(var(--gutter) + 3rem);
+  left: var(--gutter);
+  z-index: 20;
+  max-width: 26rem;
+  padding: 1rem 1.25rem;
+  border-left: 2px solid var(--dust);
+  background: var(--basalt);
+}
+
+.fallback p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 1rem;
+  }
+
+  .place-list {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+
+  .place-list ul {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    padding: 0 0.5rem 0.5rem;
+    overflow-x: auto;
+  }
+
+  .place-list button {
+    padding: 0.85rem 1rem;
+    white-space: nowrap;
+  }
+
+  .place-list button::before {
+    top: auto;
+    bottom: 0.2rem;
+    left: 50%;
+    transform: translateX(-50%) scale(0);
+  }
+
+  .place-list button:hover::before,
+  .place-list button[data-hovered='true']::before,
+  .place-list button[aria-current='true']::before {
+    transform: translateX(-50%) scale(1);
+  }
+
+  .hint {
+    bottom: 4.25rem;
+  }
+
+  .title-card {
+    top: calc(var(--bar-height) + var(--gutter));
+    bottom: auto;
+  }
+
+  .dossier {
+    top: auto;
+    right: 0;
+    bottom: var(--bar-height);
+    left: 0;
+    width: auto;
+    max-height: 42vh;
+    overflow-y: auto;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letterbox .bar {
+    transition: none;
+  }
+
+  .title-card h2 {
+    animation: none;
+  }
 }

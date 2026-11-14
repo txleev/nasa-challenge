@@ -1,0 +1,68 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from './App'
+import { hasWebGL } from './lib/webgl'
+
+vi.mock('./components/MarsCanvas', () => ({
+  MarsCanvas: (props: { onFlightEnd: () => void }) => <button onClick={props.onFlightEnd}>finish flight</button>,
+}))
+vi.mock('./lib/webgl', () => ({ hasWebGL: vi.fn(() => true) }))
+
+beforeEach(() => vi.mocked(hasWebGL).mockReturnValue(true))
+
+const list = () => screen.queryByRole('navigation', { name: 'Places on Mars' })
+const back = () => screen.queryByRole('button', { name: 'Back to orbit' })
+const dossier = () => screen.queryByRole('complementary')
+
+it('descends, shows the dossier, and returns', async () => {
+  render(<App />)
+  expect(list()).toBeInTheDocument()
+  expect(back()).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
+  expect(back()).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Jezero Crater' })).toBeInTheDocument()
+  expect(list()).not.toBeInTheDocument()
+  expect(dossier()).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  expect(dossier()).toHaveAccessibleName(/jezero crater/i)
+  expect(screen.getByText('About 45 km')).toBeInTheDocument()
+  expect(screen.getByText('18.40° N, 77.50° E')).toBeInTheDocument()
+
+  await userEvent.keyboard('{Escape}')
+  expect(list()).toBeInTheDocument()
+  expect(back()).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  expect(dossier()).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Jezero Crater' })).not.toBeInTheDocument()
+})
+
+it('Escape in orbit does nothing', async () => {
+  render(<App />)
+  await userEvent.keyboard('{Escape}')
+  expect(list()).toBeInTheDocument()
+  expect(back()).not.toBeInTheDocument()
+})
+
+it('Back to orbit button reverses a descent', async () => {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
+  await userEvent.click(back()!)
+  expect(list()).toBeInTheDocument()
+})
+
+it('without WebGL shows the alert, and the list and dossier still work', async () => {
+  vi.mocked(hasWebGL).mockReturnValue(false)
+  render(<App />)
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '3D view unavailable. Your browser could not start WebGL, so places are shown as a list.',
+  )
+  expect(screen.queryByRole('button', { name: 'finish flight' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /hellas planitia/i }))
+  expect(dossier()).toHaveAccessibleName(/hellas planitia/i)
+  await userEvent.click(back()!)
+  expect(list()).toBeInTheDocument()
+  expect(dossier()).not.toBeInTheDocument()
+})

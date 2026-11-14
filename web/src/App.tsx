@@ -1,9 +1,76 @@
+import { useEffect, useReducer, useState } from 'react'
+import { Dossier } from './components/Dossier'
+import { Fallback } from './components/Fallback'
+import { Letterbox } from './components/Letterbox'
 import { MarsCanvas } from './components/MarsCanvas'
+import { PlaceList } from './components/PlaceList'
+import { TitleCard } from './components/TitleCard'
+import { getLocation, LOCATIONS } from './data/locations'
+import { STRINGS } from './data/strings'
+import { useReducedMotion } from './hooks/useReducedMotion'
+import { hasWebGL } from './lib/webgl'
+import { INITIAL_VIEW, viewReducer } from './lib/viewMachine'
 
 export default function App() {
+  const [view, dispatch] = useReducer(viewReducer, INITIAL_VIEW)
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [webgl] = useState(hasWebGL)
+  const reducedMotion = useReducedMotion()
+
+  const select = (id: string) => {
+    if (getLocation(id)) dispatch({ type: 'select', id })
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dispatch({ type: 'back' })
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Without a 3D scene nothing animates, so every flight is over as soon as it starts.
+  useEffect(() => {
+    if (!webgl && (view.phase === 'descending' || view.phase === 'ascending')) dispatch({ type: 'flightDone' })
+  }, [webgl, view])
+
+  const location = view.phase === 'orbit' ? undefined : getLocation(view.id)
+  const showList = view.phase === 'orbit' || view.phase === 'ascending'
+  const showBack = view.phase === 'descending' || view.phase === 'surface'
+
   return (
     <main className="stage">
-      <MarsCanvas />
+      {webgl ? (
+        <MarsCanvas
+          view={view}
+          hoveredId={hoveredId}
+          reducedMotion={reducedMotion}
+          onPick={select}
+          onHover={setHoveredId}
+          onFlightEnd={() => dispatch({ type: 'flightDone' })}
+        />
+      ) : (
+        <Fallback />
+      )}
+      <Letterbox closed={view.phase !== 'orbit'} />
+      <p className="brand">{STRINGS.appName}</p>
+      {showList && (
+        <PlaceList
+          locations={LOCATIONS}
+          activeId={view.phase === 'orbit' ? null : view.id}
+          hoveredId={hoveredId}
+          onSelect={select}
+          onHover={setHoveredId}
+        />
+      )}
+      {view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
+      {location && <TitleCard key={location.id} location={location} />}
+      {location && view.phase === 'surface' && <Dossier location={location} />}
+      {showBack && (
+        <button type="button" className="back" onClick={() => dispatch({ type: 'back' })}>
+          {STRINGS.back}
+        </button>
+      )}
     </main>
   )
 }
