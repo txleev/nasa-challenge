@@ -50,7 +50,7 @@ const profiles: Record<FeatureKind, (x: number, y: number, r: number) => number>
   },
   // Bowl with a raised rim and a central peak.
   crater: (_x, _y, r) => {
-    const bowl = r < 0.5 ? -Math.pow(1 - (r / 0.5) ** 2, 1) : 0
+    const bowl = r < 0.5 ? -Math.pow(1 - (r / 0.5) ** 2, 1.5) : 0
     const rim = 0.25 * Math.exp(-(((r - 0.5) / 0.12) ** 2))
     const peak = 0.35 * Math.exp(-((r / 0.1) ** 2))
     return bowl + rim + peak
@@ -92,7 +92,7 @@ export class ProceduralTerrainProvider implements TerrainProvider {
   constructor(opts: { segments?: number; exaggeration?: number } = {}) {
     const wanted = Math.max(2, Math.round(opts.segments ?? 160))
     this.segments = wanted + (wanted % 2) // even, so there is a centre vertex
-    this.exaggeration = opts.exaggeration ?? 0.18
+    this.exaggeration = opts.exaggeration ?? 0.14
   }
 
   async getPatch(loc: Location): Promise<TerrainPatch> {

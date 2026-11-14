@@ -15,6 +15,8 @@ import {
 import { MARS_RADIUS } from './constants'
 import { displayColor, NOISE_GLSL, PALETTE } from './shaders'
 
+const ATMOSPHERE_RADIUS = MARS_RADIUS * 1.05
+
 /** Direction toward the sun in world space. MarsScene keeps it pinned to the camera each frame. */
 export interface SunUniform {
   value: Vector3
@@ -38,6 +40,7 @@ uniform vec3 uRegolith;
 uniform vec3 uDust;
 uniform vec3 uFrost;
 uniform vec3 uHalo;
+uniform float uStrength;
 varying vec3 vObj;
 varying vec3 vWorldNormal;
 varying vec3 vViewNormal;
@@ -62,7 +65,7 @@ void main() {
   vec3 color = albedo * (ambient + diffuse * vec3(1.05, 1.0, 0.94));
 
   float rim = pow(1.0 - max(dot(normalize(vViewNormal), vec3(0.0, 0.0, 1.0)), 0.0), 3.0);
-  color += uHalo * rim * 0.4 * (0.35 + 0.65 * diffuse);
+  color += uHalo * rim * 0.4 * (0.35 + 0.65 * diffuse) * uStrength;
 
   gl_FragColor = vec4(color, 1.0);
 }
@@ -79,30 +82,40 @@ export function createGlobe(sun: SunUniform): Mesh {
       uDust: { value: displayColor(PALETTE.dust) },
       uFrost: { value: displayColor(PALETTE.frost) },
       uHalo: { value: displayColor(PALETTE.halo) },
+      uStrength: { value: 1 },
     },
   })
   return new Mesh(new SphereGeometry(MARS_RADIUS, 128, 96), material)
 }
 
 const atmosphereVertex = /* glsl */ `
-varying vec3 vViewNormal;
+varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
-  vViewNormal = normalize(normalMatrix * normal);
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorldPos = world.xyz;
   vWorldNormal = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * world;
 }
 `
 
+// The glow is computed from geometry, not from depth: a ray that hits the planet is discarded,
+// and a ray that misses it glows according to how closely it grazes the surface.
 const atmosphereFragment = /* glsl */ `
 uniform vec3 uSun;
 uniform vec3 uHalo;
-varying vec3 vViewNormal;
+uniform float uStrength;
+uniform float uShellRadius;
+varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
-  float glow = pow(max(0.0, 0.72 - dot(normalize(vViewNormal), vec3(0.0, 0.0, 1.0))), 3.2);
+  vec3 rd = normalize(vWorldPos - cameraPosition);
+  float along = dot(cameraPosition, rd);
+  float nearest = length(cameraPosition + rd * -along);
+  if (along < 0.0 && nearest < 1.0) discard;
+  float glow = pow(clamp((uShellRadius - nearest) / (uShellRadius - 1.0), 0.0, 1.0), 2.2);
   float lit = 0.3 + 0.7 * smoothstep(-0.4, 0.8, dot(normalize(vWorldNormal), uSun));
-  gl_FragColor = vec4(uHalo * glow * lit * 1.1, 1.0);
+  gl_FragColor = vec4(uHalo * glow * lit * 0.9 * uStrength, 1.0);
 }
 `
 
@@ -115,9 +128,16 @@ export function createAtmosphere(sun: SunUniform): Mesh {
     blending: AdditiveBlending,
     transparent: true,
     depthWrite: false,
-    uniforms: { uSun: sun, uHalo: { value: displayColor(PALETTE.halo) } },
+    // Occlusion by the planet is done analytically in the shader, so the glow never depends on the depth buffer.
+    depthTest: false,
+    uniforms: {
+      uSun: sun,
+      uHalo: { value: displayColor(PALETTE.halo) },
+      uStrength: { value: 1 },
+      uShellRadius: { value: ATMOSPHERE_RADIUS },
+    },
   })
-  return new Mesh(new SphereGeometry(MARS_RADIUS * 1.05, 96, 64), material)
+  return new Mesh(new SphereGeometry(ATMOSPHERE_RADIUS, 96, 64), material)
 }
 
 /** Small deterministic PRNG so the sky looks the same on every load. */

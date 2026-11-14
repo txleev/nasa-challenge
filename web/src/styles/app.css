@@ -139,6 +139,10 @@ button:focus-visible {
   max-width: calc(100% - 2 * var(--gutter));
 }
 
+.title-card {
+  text-shadow: 0 1px 2px rgb(12 24 34 / 0.7), 0 0 18px rgb(12 24 34 / 0.55);
+}
+
 .title-card h2 {
   margin: 0;
   font-family: var(--font-display);
@@ -150,7 +154,7 @@ button:focus-visible {
 
 .title-card p {
   margin: 0.4rem 0 0;
-  color: var(--dust);
+  color: var(--frost);
   font-size: 1.05rem;
 }
 

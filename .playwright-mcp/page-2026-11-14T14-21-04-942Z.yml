@@ -1,0 +1,17 @@
+- main [ref=f4e3]:
+  - img "Interactive 3D globe of Mars" [ref=f4e4]
+  - paragraph [ref=f4e5]: Areography
+  - generic [ref=f4e21]:
+    - heading "Olympus Mons" [level=2] [ref=f4e22]
+    - paragraph [ref=f4e23]: 18.65° N, 133.80° W
+  - complementary "Olympus Mons details" [ref=f4e25]:
+    - paragraph [ref=f4e26]: The tallest volcano known in the solar system.
+    - heading "Key facts" [level=3] [ref=f4e27]
+    - generic [ref=f4e28]:
+      - generic [ref=f4e29]:
+        - term [ref=f4e30]: Height
+        - definition [ref=f4e31]: About 22 km
+      - generic [ref=f4e32]:
+        - term [ref=f4e33]: Width
+        - definition [ref=f4e34]: About 600 km
+  - button "Back to orbit" [ref=f4e24] [cursor=pointer]

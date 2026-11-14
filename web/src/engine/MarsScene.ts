@@ -1,28 +1,107 @@
-import { Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Material, type Object3D } from 'three'
+import {
+  MathUtils,
+  Mesh,
+  PerspectiveCamera,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  type BufferGeometry,
+  type Material,
+  type Object3D,
+  type ShaderMaterial,
+} from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { LOCATIONS, type Location } from '../data/locations'
+import { surfaceFrame } from '../lib/geo'
 import { MARS_RADIUS } from './constants'
-import { DEFAULT_ORBIT_POSE } from './flight'
+import {
+  createFlight,
+  DEFAULT_ORBIT_POSE,
+  flightDuration,
+  isClick,
+  orbitPoseAbove,
+  sampleFlight,
+  surfacePose,
+  type Flight,
+  type Pose,
+} from './flight'
+import { createPins } from './pins'
 import { createAtmosphere, createGlobe, createStars, type SunUniform } from './planet'
 import { PALETTE } from './shaders'
+import { ProceduralTerrainProvider, type TerrainProvider } from './terrain'
+import { createTerrainMaterial } from './terrainMaterial'
 
 const IDLE_RESUME_MS = 2500
 
+export interface SceneEvents {
+  onPick(id: string): void
+  onHover(id: string | null): void
+  onFlightEnd(): void
+}
+
+type Mode = 'orbit' | 'flying' | 'surface'
+
+interface ActiveFlight {
+  flight: Flight
+  kind: 'descend' | 'ascend'
+  startedAt: number
+}
+
+interface ActivePatch {
+  loc: Location
+  mesh: Mesh<BufferGeometry, ShaderMaterial>
+  centerHeight: number
+}
+
+const smoothstep = (a: number, b: number, v: number) => {
+  const t = MathUtils.clamp((v - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
 /** Owns the canvas: renderer, camera, controls and everything drawn. React never touches the scene graph. */
 export class MarsScene {
+  private readonly canvas: HTMLCanvasElement
+  private readonly events: SceneEvents
+  private readonly terrain: TerrainProvider
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
   private readonly camera: PerspectiveCamera
   private readonly controls: OrbitControls
   private readonly resizeObserver: ResizeObserver
   private readonly sun: SunUniform = { value: new Vector3(-0.6, 0.4, 0.7).normalize() }
+  private readonly globe: Mesh
+  private readonly atmosphere: Mesh
+  private readonly pins = createPins(LOCATIONS)
+  private readonly raycaster = new Raycaster()
+
   private reducedMotion: boolean
+  private mode: Mode = 'orbit'
   private idleResumeAt = 0
+  private lastFrame = performance.now()
 
-  private readonly canvas: HTMLCanvasElement
+  private hovered: string | null = null
+  private pointerDown: { x: number; y: number } | null = null
 
-  constructor(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
+  private pinFactor = 1
+  private pinTarget = 1
+
+  private activeLoc: Location | null = null
+  private activeFlight: ActiveFlight | null = null
+  private flightToken = 0
+  private cameraUpBlend = 0
+  private patch: ActivePatch | null = null
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    events: SceneEvents,
+    opts: { reducedMotion: boolean; terrain?: TerrainProvider },
+  ) {
     this.canvas = canvas
+    this.events = events
     this.reducedMotion = opts.reducedMotion
+    this.terrain = opts.terrain ?? new ProceduralTerrainProvider()
 
     this.renderer = new WebGLRenderer({ canvas, antialias: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -32,7 +111,12 @@ export class MarsScene {
     this.camera.position.copy(DEFAULT_ORBIT_POSE.position)
     this.camera.lookAt(DEFAULT_ORBIT_POSE.target)
 
-    this.scene.add(createStars(), createGlobe(this.sun), createAtmosphere(this.sun))
+    const stars = createStars()
+    stars.renderOrder = -10 // drawn first: the globe may stop writing depth while a patch is shown
+    this.globe = createGlobe(this.sun)
+    this.atmosphere = createAtmosphere(this.sun)
+    this.atmosphere.renderOrder = 3
+    this.scene.add(stars, this.globe, this.atmosphere, this.pins.group)
 
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enablePan = false
@@ -50,6 +134,11 @@ export class MarsScene {
       this.idleResumeAt = performance.now() + IDLE_RESUME_MS
     })
 
+    canvas.addEventListener('pointerdown', this.onPointerDown)
+    canvas.addEventListener('pointermove', this.onPointerMove)
+    canvas.addEventListener('pointerup', this.onPointerUp)
+    canvas.addEventListener('pointerleave', this.onPointerLeave)
+
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(canvas)
     this.resize()
@@ -57,14 +146,59 @@ export class MarsScene {
     this.renderer.setAnimationLoop(() => this.frame())
   }
 
+  setHovered(id: string | null): void {
+    this.hovered = id
+  }
+
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value
-    if (value) this.controls.autoRotate = false
+    if (value) {
+      this.controls.autoRotate = false
+      this.pinFactor = this.pinTarget
+    }
+  }
+
+  /** Fly down to a location. Starting a descent mid-ascent retargets from wherever the camera is. */
+  descendTo(loc: Location): void {
+    const token = this.beginTransition()
+    this.activeLoc = loc
+    this.setPinTarget(0)
+    this.ensurePatch(loc, token)
+      .then((centerHeight) => {
+        if (centerHeight !== null) this.startFlight('descend', surfacePose(loc, centerHeight), loc)
+      })
+      .catch((error: unknown) => {
+        console.error('Terrain failed to load; flying to a flat surface.', error)
+        if (token === this.flightToken) this.startFlight('descend', surfacePose(loc, 0), loc)
+      })
+  }
+
+  /** Fly back up to orbit above the current location. Reverses a descent in progress. */
+  ascend(): void {
+    this.beginTransition()
+    this.setPinTarget(0)
+    const loc = this.activeLoc
+    this.startFlight('ascend', loc ? orbitPoseAbove(loc) : DEFAULT_ORBIT_POSE, loc)
+  }
+
+  /** Pin position in CSS pixels relative to the canvas, or null when it faces away from the camera. */
+  projectPin(id: string): { x: number; y: number } | null {
+    const position = this.pins.positionOf(id)
+    if (!position) return null
+    this.camera.updateMatrixWorld()
+    if (position.dot(this.camera.position) <= position.lengthSq()) return null
+    const v = position.clone().project(this.camera)
+    return { x: (v.x * 0.5 + 0.5) * this.canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * this.canvas.clientHeight }
   }
 
   dispose(): void {
+    this.flightToken++
     this.renderer.setAnimationLoop(null)
     this.resizeObserver.disconnect()
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown)
+    this.canvas.removeEventListener('pointermove', this.onPointerMove)
+    this.canvas.removeEventListener('pointerup', this.onPointerUp)
+    this.canvas.removeEventListener('pointerleave', this.onPointerLeave)
     this.controls.dispose()
     this.scene.traverse((object: Object3D) => {
       const mesh = object as Mesh
@@ -77,6 +211,153 @@ export class MarsScene {
     this.renderer.dispose()
   }
 
+  // ---- flights and terrain -------------------------------------------------
+
+  /** Cancels any flight or pending terrain load and takes manual control of the camera. */
+  private beginTransition(): number {
+    this.mode = 'flying'
+    this.controls.enabled = false
+    this.controls.autoRotate = false
+    this.idleResumeAt = 0
+    this.activeFlight = null
+    return ++this.flightToken
+  }
+
+  private setPinTarget(target: number): void {
+    this.pinTarget = target
+    if (this.reducedMotion) this.pinFactor = target
+  }
+
+  private currentPose(): Pose {
+    return { position: this.camera.position.clone(), target: this.controls.target.clone() }
+  }
+
+  private startFlight(kind: 'descend' | 'ascend', to: Pose, loc: Location | null): void {
+    const duration = flightDuration(loc?.spanDeg ?? 12, this.reducedMotion)
+    const flight = createFlight(this.currentPose(), to, duration)
+    this.activeFlight = { flight, kind, startedAt: performance.now() }
+  }
+
+  /** Builds the patch for a location unless it is already there. Resolves to null if superseded. */
+  private async ensurePatch(loc: Location, token: number): Promise<number | null> {
+    if (this.patch?.loc.id === loc.id) return this.patch.centerHeight
+    this.removePatch()
+    const { geometry, centerHeight } = await this.terrain.getPatch(loc)
+    if (token !== this.flightToken) {
+      geometry.dispose()
+      return null
+    }
+    const material = createTerrainMaterial(this.sun, loc.spanDeg)
+    const mesh = new Mesh(geometry, material)
+    mesh.renderOrder = 1
+    mesh.frustumCulled = false
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.patch = { loc, mesh, centerHeight }
+    return centerHeight
+  }
+
+  private removePatch(): void {
+    if (!this.patch) return
+    this.scene.remove(this.patch.mesh)
+    this.patch.mesh.geometry.dispose()
+    this.patch.mesh.material.dispose()
+    this.patch = null
+  }
+
+  private setPatchOpacity(opacity: number): void {
+    if (!this.patch) return
+    this.patch.mesh.material.uniforms.uOpacity.value = opacity
+    this.patch.mesh.visible = opacity > 0.001
+  }
+
+  private stepFlight(now: number): void {
+    const active = this.activeFlight!
+    const { flight, kind } = active
+    const elapsed = (now - active.startedAt) / 1000
+    const { pose, done } = sampleFlight(flight, elapsed)
+    const t = flight.duration > 0 ? MathUtils.clamp(elapsed / flight.duration, 0, 1) : 1
+
+    // The patch fades in over the last 40% of a descent and out over the first 40% of an ascent.
+    this.setPatchOpacity(kind === 'descend' ? smoothstep(0.6, 1, t) : 1 - smoothstep(0, 0.4, t))
+    const eased = smoothstep(0, 1, t)
+    this.cameraUpBlend = kind === 'descend' ? eased : 1 - eased
+    this.applyPose(pose)
+
+    if (done) this.finishFlight(kind)
+  }
+
+  private applyPose(pose: Pose): void {
+    this.camera.position.copy(pose.position)
+    this.controls.target.copy(pose.target)
+    const up = new Vector3(0, 1, 0)
+    if (this.activeLoc) up.lerp(surfaceFrame(this.activeLoc.lat, this.activeLoc.lon).up, this.cameraUpBlend).normalize()
+    this.camera.up.copy(up)
+    this.camera.lookAt(pose.target)
+  }
+
+  private finishFlight(kind: 'descend' | 'ascend'): void {
+    this.activeFlight = null
+    if (kind === 'descend') {
+      this.mode = 'surface'
+    } else {
+      this.removePatch()
+      this.activeLoc = null
+      this.mode = 'orbit'
+      this.camera.up.set(0, 1, 0)
+      this.controls.target.set(0, 0, 0)
+      this.controls.enabled = true
+      this.controls.update()
+      this.idleResumeAt = performance.now() + IDLE_RESUME_MS
+      this.setPinTarget(1)
+    }
+    this.events.onFlightEnd()
+  }
+
+  // ---- pointer picking ------------------------------------------------------
+
+  private pickAt(clientX: number, clientY: number): string | null {
+    if (this.mode !== 'orbit' || this.pinFactor < 0.5) return null
+    const rect = this.canvas.getBoundingClientRect()
+    const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    this.raycaster.setFromCamera(ndc, this.camera)
+    // The globe is in the list so pins on the far side of the planet are occluded.
+    const hit = this.raycaster.intersectObjects([this.globe, ...this.pins.hitMeshes], false)[0]
+    const id = hit?.object.userData.id
+    return typeof id === 'string' ? id : null
+  }
+
+  private setHover(id: string | null): void {
+    if (id === this.hovered) return
+    this.hovered = id
+    this.canvas.style.cursor = id ? 'pointer' : ''
+    this.events.onHover(id)
+  }
+
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    if (event.button === 0) this.pointerDown = { x: event.clientX, y: event.clientY }
+  }
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (event.buttons !== 0) return
+    this.setHover(this.pickAt(event.clientX, event.clientY))
+  }
+
+  private readonly onPointerUp = (event: PointerEvent): void => {
+    const down = this.pointerDown
+    this.pointerDown = null
+    if (!down || !isClick(down, { x: event.clientX, y: event.clientY })) return
+    const id = this.pickAt(event.clientX, event.clientY)
+    if (id) this.events.onPick(id)
+  }
+
+  private readonly onPointerLeave = (): void => {
+    this.pointerDown = null
+    this.setHover(null)
+  }
+
+  // ---- frame ---------------------------------------------------------------
+
   private resize(): void {
     const width = this.canvas.clientWidth
     const height = this.canvas.clientHeight
@@ -87,13 +368,37 @@ export class MarsScene {
   }
 
   private frame(): void {
-    if (!this.reducedMotion && !this.controls.autoRotate && performance.now() > this.idleResumeAt && this.idleResumeAt > 0) {
-      this.controls.autoRotate = true
+    const now = performance.now()
+    const dt = Math.min(0.1, (now - this.lastFrame) / 1000)
+    this.lastFrame = now
+
+    this.pinFactor += (this.pinTarget - this.pinFactor) * (this.reducedMotion ? 1 : Math.min(1, dt * 8))
+    if (Math.abs(this.pinTarget - this.pinFactor) < 0.01) this.pinFactor = this.pinTarget
+
+    if (this.activeFlight) {
+      this.stepFlight(now)
+    } else if (this.mode === 'orbit') {
+      if (!this.reducedMotion && !this.controls.autoRotate && this.idleResumeAt > 0 && now > this.idleResumeAt) {
+        this.controls.autoRotate = true
+      }
+      this.controls.update()
     }
-    this.controls.update()
+
     this.camera.updateMatrixWorld()
     // Light the planet from the camera's upper left so every angle shows relief.
     this.sun.value.set(-0.6, 0.4, 0.7).transformDirection(this.camera.matrixWorld)
+    const cameraDistance = this.camera.position.length()
+    this.pins.update(cameraDistance, this.hovered, this.pinFactor)
+    // The atmosphere is a shell seen from outside; from inside it would flood the screen, so fade it out on approach.
+    const glow = smoothstep(1.05, 1.4, cameraDistance)
+    ;(this.atmosphere.material as ShaderMaterial).uniforms.uStrength.value = glow
+    ;(this.globe.material as ShaderMaterial).uniforms.uStrength.value = glow // the limb glow on the globe fades with it
+
+    // While a patch is on screen the globe stops writing depth, so crater floors that sit
+    // below the sphere are not hidden by it. Pins are scaled away before that happens.
+    const patchShown = this.patch?.mesh.visible ?? false
+    ;(this.globe.material as ShaderMaterial).depthWrite = !patchShown
+
     this.renderer.render(this.scene, this.camera)
   }
 }

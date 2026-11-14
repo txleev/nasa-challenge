@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { getLocation } from '../data/locations'
 import { MarsScene } from '../engine/MarsScene'
 import type { ViewState } from '../lib/viewMachine'
 
@@ -11,16 +12,51 @@ export interface MarsCanvasProps {
   onFlightEnd(): void
 }
 
+type DevWindow = Window & { __mars?: MarsScene }
+
 export function MarsCanvas(props: MarsCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { reducedMotion } = props
+  const sceneRef = useRef<MarsScene | null>(null)
+  // The scene outlives renders, so it calls through a ref to always reach the latest callbacks.
+  const latest = useRef(props)
+  useEffect(() => {
+    latest.current = props
+  })
+
+  const { view, hoveredId, reducedMotion } = props
 
   useEffect(() => {
-    const scene = new MarsScene(canvasRef.current!, { reducedMotion })
-    return () => scene.dispose()
-    // The scene is created once; reduced motion is synced separately once the scene is interactive.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const scene = new MarsScene(
+      canvasRef.current!,
+      {
+        onPick: (id) => latest.current.onPick(id),
+        onHover: (id) => latest.current.onHover(id),
+        onFlightEnd: () => latest.current.onFlightEnd(),
+      },
+      { reducedMotion: latest.current.reducedMotion },
+    )
+    sceneRef.current = scene
+    if (import.meta.env.DEV) (window as DevWindow).__mars = scene
+    return () => {
+      scene.dispose()
+      sceneRef.current = null
+      if (import.meta.env.DEV) delete (window as DevWindow).__mars
+    }
   }, [])
+
+  useEffect(() => sceneRef.current?.setHovered(hoveredId), [hoveredId])
+  useEffect(() => sceneRef.current?.setReducedMotion(reducedMotion), [reducedMotion])
+
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) return
+    if (view.phase === 'descending') {
+      const loc = getLocation(view.id)
+      if (loc) scene.descendTo(loc)
+    } else if (view.phase === 'ascending') {
+      scene.ascend()
+    }
+  }, [view])
 
   return <canvas ref={canvasRef} className="mars-canvas" role="img" aria-label="Interactive 3D globe of Mars" />
 }

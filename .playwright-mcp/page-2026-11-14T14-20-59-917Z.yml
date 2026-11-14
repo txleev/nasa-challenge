@@ -1,0 +1,7 @@
+- main [ref=f4e3]:
+  - img "Interactive 3D globe of Mars" [ref=f4e4]
+  - paragraph [ref=f4e5]: Areography
+  - generic [ref=f4e21]:
+    - heading "Olympus Mons" [level=2] [ref=f4e22]
+    - paragraph [ref=f4e23]: 18.65° N, 133.80° W
+  - button "Back to orbit" [ref=f4e24] [cursor=pointer]
