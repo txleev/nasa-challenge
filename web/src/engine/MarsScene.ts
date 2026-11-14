@@ -28,11 +28,13 @@ import {
   type Flight,
   type Pose,
 } from './flight'
+import { DEFAULT_IMAGERY } from './imagery'
 import { createPins } from './pins'
 import { createAtmosphere, createGlobe, createStars, type SunUniform } from './planet'
 import { PALETTE } from './shaders'
 import { ProceduralTerrainProvider, type TerrainProvider } from './terrain'
 import { createTerrainMaterial } from './terrainMaterial'
+import { TiledGlobe } from './tiledGlobe'
 
 const IDLE_RESUME_MS = 2500
 
@@ -81,6 +83,8 @@ export class MarsScene {
   private readonly resizeObserver: ResizeObserver
   private readonly sun: SunUniform = { value: new Vector3(-0.6, 0.4, 0.7).normalize() }
   private readonly globe: Mesh
+  /** Real imagery over the procedural globe; null when no imagery is configured. */
+  private readonly tiledGlobe: TiledGlobe | null
   private readonly atmosphere: Mesh
   private readonly pins = createPins(LOCATIONS)
   private readonly raycaster = new Raycaster()
@@ -128,6 +132,10 @@ export class MarsScene {
     this.atmosphere = createAtmosphere(this.sun)
     this.atmosphere.renderOrder = 3
     this.scene.add(stars, this.globe, this.atmosphere, this.pins.group)
+    this.tiledGlobe = DEFAULT_IMAGERY
+      ? new TiledGlobe(DEFAULT_IMAGERY, this.sun, undefined, { maxTextureSize: this.renderer.capabilities.maxTextureSize })
+      : null
+    if (this.tiledGlobe) this.scene.add(this.tiledGlobe.group)
 
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enablePan = false
@@ -211,6 +219,7 @@ export class MarsScene {
     this.canvas.removeEventListener('pointerup', this.onPointerUp)
     this.canvas.removeEventListener('pointerleave', this.onPointerLeave)
     this.controls.dispose()
+    this.tiledGlobe?.dispose()
     this.scene.traverse((object: Object3D) => {
       const mesh = object as Mesh
       mesh.geometry?.dispose()
@@ -442,6 +451,8 @@ export class MarsScene {
     const glow = smoothstep(1.05, 1.4, cameraDistance)
     ;(this.atmosphere.material as ShaderMaterial).uniforms.uStrength.value = glow
     ;(this.globe.material as ShaderMaterial).uniforms.uStrength.value = glow // the limb glow on the globe fades with it
+    this.tiledGlobe?.setStrength(glow)
+    this.tiledGlobe?.update(this.camera.position)
 
     // While a patch is on screen the globe stops writing depth, so crater floors that sit
     // below the sphere are not hidden by it. Pins are scaled away before that happens.
