@@ -4,7 +4,7 @@ import { Dossier } from './components/Dossier'
 import { Fallback } from './components/Fallback'
 import { LayerSwitch } from './components/LayerSwitch'
 import { Letterbox } from './components/Letterbox'
-import { MapReadout, type ViewInfo } from './components/MapReadout'
+import { MapReadout } from './components/MapReadout'
 import { RoutePanel, type RouteStats } from './components/RoutePanel'
 import { MarsCanvas } from './components/MarsCanvas'
 import { PlaceList } from './components/PlaceList'
@@ -16,6 +16,7 @@ import { STRINGS } from './data/strings'
 import { useReducedMotion } from './hooks/useReducedMotion'
 import type { GroundPoint } from './engine/mapTools'
 import type { TerrainLayerName } from './engine/terrainMaterial'
+import { viewInfoStore } from './lib/viewInfo'
 import { hasWebGL } from './lib/webgl'
 import { INITIAL_VIEW, viewReducer } from './lib/viewMachine'
 
@@ -24,7 +25,6 @@ export default function App() {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [webgl, setWebgl] = useState(hasWebGL)
   const [layer, setLayer] = useState<TerrainLayerName>('photo')
-  const [viewInfo, setViewInfo] = useState<ViewInfo | null>(null)
   const [waypointMode, setWaypointMode] = useState(false)
   const [waypoints, setWaypoints] = useState<GroundPoint[]>([])
   const [routeStats, setRouteStats] = useState<RouteStats | null>(null)
@@ -36,7 +36,7 @@ export default function App() {
     setWaypointMode(false)
     setWaypoints([])
     setRouteStats(null)
-    setViewInfo(null)
+    viewInfoStore.set(null)
   }
 
   const select = (id: string) => {
@@ -86,7 +86,7 @@ export default function App() {
           layer={layer}
           waypointMode={waypointMode && view.phase === 'surface'}
           waypoints={waypoints}
-          onViewInfo={setViewInfo}
+          onViewInfo={viewInfoStore.set}
           onGroundClick={(point) => setWaypoints((list) => [...list, point])}
           onRouteStats={setRouteStats}
           onPick={select}
@@ -137,7 +137,7 @@ export default function App() {
         </Dossier>
       )}
       {webgl && creditLine && <Credits lines={[creditLine]} surface={view.phase === 'surface'} />}
-      {webgl && view.phase === 'surface' && viewInfo && <MapReadout info={viewInfo} />}
+      {webgl && view.phase === 'surface' && <MapReadout />}
       {showBack && (
         <button ref={backRef} type="button" className="back" onClick={back}>
           {STRINGS.back}

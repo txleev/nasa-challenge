@@ -1,13 +1,10 @@
 import { capturePointer, releasePointer } from './pointerCapture'
+import { RouteGraphics } from './routeGraphics'
 import { drapePath, pathStats, pickGround, type GroundPoint } from './mapTools'
 import {
   BufferGeometry,
-  Line,
-  LineBasicMaterial,
   MathUtils,
   Mesh,
-  Points,
-  PointsMaterial,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -39,6 +36,7 @@ import { DEFAULT_IMAGERY } from './imagery'
 import { createPins } from './pins'
 import { createAtmosphere, createGlobe, type SunUniform } from './planet'
 import { createClouds, createGalaxies, createSky, createStarfield, Meteors } from './space'
+import { introReady, introSunDirection, revealAmount } from './intro'
 import { FallbackTerrainProvider, RealTerrainProvider } from './realTerrain'
 import {
   clipPlanes,
@@ -64,10 +62,11 @@ const KEY_ZOOM_OUT = 1.25
 /** Keyboard spin step (Q and E), and spin per pixel of a right-button or Shift drag. */
 const KEY_TURN_RAD = Math.PI / 12
 const SPIN_PER_PX = 0.006
-/** Route drawing: samples per site-map width, height lift as a fraction of that width, and colour (the halo blue). */
+/** Route drawing: samples per site-map width, and height lift as a fraction of that width. */
 const ROUTE_SAMPLES_PER_SPAN = 600
+/** Shortest gap between two updates of the map readout. */
+const VIEW_INFO_INTERVAL_MS = 80
 const ROUTE_LIFT = 0.0008
-const ROUTE_COLOUR = 0x8fd3ff
 const WHEEL_ZOOM_PER_DELTA = 0.0015
 /** How quickly the camera follows the ground height under the view centre, per second. */
 const GROUND_FOLLOW_PER_SECOND = 10
@@ -134,6 +133,8 @@ export class MarsScene {
   private readonly clouds: Mesh<SphereGeometry, ShaderMaterial>
   private readonly meteors = new Meteors()
   private readonly startedAt = performance.now()
+  /** When the globe map was ready and the opening sunrise began (ms), or null while Mars waits in shadow. */
+  private revealStartedAt: number | null = null
   /** How far the opening frame is shifted (1 in orbit, 0 on the surface), and the offset last applied, in pixels. */
   private appliedOffset = { x: Number.NaN, y: Number.NaN }
   private readonly pins = createPins(LOCATIONS)
@@ -173,10 +174,14 @@ export class MarsScene {
   private layer: TerrainLayerName = 'photo'
   private waypointMode = false
   private waypoints: GroundPoint[] = []
-  private route: { line: Line<BufferGeometry, LineBasicMaterial>; dots: Points<BufferGeometry, PointsMaterial> } | null = null
+  private readonly route = new RouteGraphics()
+  private updateRouteScreenSoon = false
   /** Last pointer position over the canvas (client pixels) and the view info last sent, to send only changes. */
   private hoverPoint: { x: number; y: number } | null = null
   private sentInfo = ''
+  /** When the readout was last worked out, and the camera and pointer it was worked out for. */
+  private infoAt = 0
+  private infoKey = ''
   private clip = { near: 0.01, far: 200 }
 
   constructor(
@@ -206,7 +211,7 @@ export class MarsScene {
     this.atmosphere = createAtmosphere(this.sun)
     this.atmosphere.renderOrder = 3
     this.clouds = createClouds(this.sun)
-    this.scene.add(createSky(), this.stars, createGalaxies(), this.meteors.group, this.globe, this.clouds, this.atmosphere, this.pins.group)
+    this.scene.add(createSky(), this.stars, createGalaxies(), this.meteors.group, this.globe, this.clouds, this.atmosphere, this.pins.group, this.route.group)
     this.tiledGlobe = DEFAULT_IMAGERY
       ? new TiledGlobe(DEFAULT_IMAGERY, this.sun, undefined, { maxTextureSize: this.renderer.capabilities.maxTextureSize })
       : null
@@ -304,6 +309,7 @@ export class MarsScene {
     this.canvas.removeEventListener('contextmenu', this.onContextMenu)
     this.controls.dispose()
     this.meteors.dispose()
+    this.route.dispose()
     this.tiledGlobe?.dispose()
     this.scene.traverse((object: Object3D) => {
       const mesh = object as Mesh
@@ -363,6 +369,10 @@ export class MarsScene {
     // The ring draws first and the sharper site map over it.
     const ringMesh = terrain.ring ? this.addTerrainMesh(terrain.ring.geometry, createRealTerrainMaterial(this.sun, terrain.ring.textures, terrain.ring.edgeFade, range), 1) : null
     const mesh = this.addTerrainMesh(geometry, material, 2)
+    // Send the large photo textures to the GPU now, before the flight starts, so they do not stall a frame mid-flight.
+    for (const texture of [terrain.textures?.image, terrain.textures?.tint, terrain.ring?.textures.image, terrain.ring?.textures.tint]) {
+      if (texture) this.renderer.initTexture(texture)
+    }
     this.patch = { loc, mesh, centerHeight, terrain, ringMesh }
     return centerHeight
   }
@@ -398,38 +408,27 @@ export class MarsScene {
   }
 
   private rebuildRoute(): void {
-    if (this.route) {
-      this.scene.remove(this.route.line, this.route.dots)
-      this.route.line.geometry.dispose()
-      this.route.line.material.dispose()
-      this.route.dots.geometry.dispose()
-      this.route.dots.material.dispose()
-      this.route = null
-    }
     const patch = this.patch
     const terrain = patch?.terrain
     if (!patch || !terrain?.metresAt || !terrain.worldPerMetre || this.waypoints.length === 0) {
+      this.route.set([], [])
       this.events.onRouteStats(null)
       return
     }
-    const metresAt = terrain.metresAt
     const worldPerMetre = terrain.worldPerMetre
-    const path = drapePath(this.waypoints, metresAt, patch.loc.spanDeg / ROUTE_SAMPLES_PER_SPAN)
-    // Lifted a little so the line is not buried in the ground it follows; the ring sinks under the site map, but the
-    // site map is what is drawn there, so its heights are the right ones.
-    const lift = (patch.loc.spanDeg * Math.PI) / 180 * ROUTE_LIFT
+    const path = drapePath(this.waypoints, terrain.metresAt, patch.loc.spanDeg / ROUTE_SAMPLES_PER_SPAN)
+    // Lifted a little so the line is not buried in the ground it follows.
+    const lift = ((patch.loc.spanDeg * Math.PI) / 180) * ROUTE_LIFT
     const toWorld = (p: GroundPoint) => latLonToVector3(p.lat, p.lon, MARS_RADIUS + p.metres * worldPerMetre + lift)
-    const line = new Line(new BufferGeometry().setFromPoints(path.map(toWorld)), new LineBasicMaterial({ color: ROUTE_COLOUR, transparent: true, depthTest: false }))
-    const dots = new Points(
-      new BufferGeometry().setFromPoints(this.waypoints.map(toWorld)),
-      new PointsMaterial({ color: ROUTE_COLOUR, size: 9, sizeAttenuation: false, transparent: true, depthTest: false }),
-    )
-    line.renderOrder = dots.renderOrder = 4
-    line.frustumCulled = dots.frustumCulled = false
-    this.scene.add(line, dots)
-    this.route = { line, dots }
+    this.route.set(path.map(toWorld), this.waypoints.map(toWorld))
+    this.updateRouteScreen()
     this.events.onRouteStats(this.waypoints.length > 1 ? pathStats(path) : null)
   }
+
+  private updateRouteScreen(): void {
+    this.route.setScreen(this.canvas.clientWidth, this.canvas.clientHeight, this.camera.projectionMatrix.elements[5])
+  }
+
 
   /** Shows the photo or the elevation colours on the surface (site map and ring). */
   setLayer(layer: TerrainLayerName): void {
@@ -621,6 +620,14 @@ export class MarsScene {
 
   /** Sends the scale and the ground under the cursor when they change (rounded, so a still view sends nothing). */
   private reportViewInfo(): void {
+    // Finding the ground under the cursor marches along a ray, so only redo it when the camera or the pointer moved,
+    // and at most about twelve times a second.
+    const now = performance.now()
+    const p = this.camera.position
+    const moved = `${p.x.toFixed(6)},${p.y.toFixed(6)},${p.z.toFixed(6)}|${this.hoverPoint?.x},${this.hoverPoint?.y}`
+    if (moved === this.infoKey || now - this.infoAt < VIEW_INFO_INTERVAL_MS) return
+    this.infoKey = moved
+    this.infoAt = now
     const metresPerPixel = this.metresPerPixel()
     const cursor = this.hoverPoint ? this.groundAt(this.hoverPoint.x, this.hoverPoint.y) : null
     const key = `${metresPerPixel.toPrecision(3)}|${cursor ? `${cursor.lat.toFixed(4)},${cursor.lon.toFixed(4)},${Math.round(cursor.metres)}` : '-'}`
@@ -781,6 +788,7 @@ export class MarsScene {
     const height = this.canvas.clientHeight
     if (width === 0 || height === 0) return
     this.renderer.setSize(width, height, false)
+    this.updateRouteScreenSoon = true
     this.appliedOffset = { x: Number.NaN, y: Number.NaN }
     this.camera.aspect = width / height
     // On a narrow screen zoom out so the whole planet still fits across the width.
@@ -810,11 +818,25 @@ export class MarsScene {
 
     this.updateFraming()
     this.updateClipPlanes()
+    if (this.updateRouteScreenSoon) {
+      this.updateRouteScreenSoon = false
+      this.updateRouteScreen()
+    }
     this.camera.updateMatrixWorld()
-    // Light the planet from the camera's upper left so every angle shows relief.
-    this.sun.value.set(-0.6, 0.4, 0.7).transformDirection(this.camera.matrixWorld)
+    // Light the planet from the camera's upper left so every angle shows relief. At the start Mars waits in shadow
+    // until its real map has loaded, then the light comes round from behind it.
+    const stats = this.tiledGlobe?.stats ?? null
+    if (this.revealStartedAt === null && introReady(stats, now - this.startedAt)) this.revealStartedAt = now
+    const reveal = revealAmount(this.revealStartedAt, now, this.reducedMotion)
+    this.sun.value.copy(introSunDirection(reveal)).transformDirection(this.camera.matrixWorld)
+    // Under a loaded map the drawn globe is hidden, so it skips its own surface detail.
+    ;const covered = (stats?.loaded ?? 0) > 0
+    const globeMaterial = this.globe.material as ShaderMaterial
+    globeMaterial.uniforms.uCovered.value = covered ? 1 : 0
+    // Fully under the map, the drawn globe only needs to keep its depth (so pins behind the planet stay hidden).
+    globeMaterial.colorWrite = !covered
     const cameraDistance = this.camera.position.length()
-    this.pins.update(cameraDistance, this.hovered, this.pinFactor)
+    this.pins.update(cameraDistance, this.hovered, this.pinFactor * MathUtils.smoothstep(reveal, 0.6, 1))
     // The atmosphere is a shell seen from outside; from inside it would flood the screen, so fade it out on approach.
     const glow = smoothstep(1.05, 1.4, cameraDistance)
     ;(this.atmosphere.material as ShaderMaterial).uniforms.uStrength.value = glow

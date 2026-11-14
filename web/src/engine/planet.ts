@@ -41,23 +41,26 @@ uniform vec3 uDust;
 uniform vec3 uFrost;
 uniform vec3 uHalo;
 uniform float uStrength;
+uniform float uCovered;
 varying vec3 vObj;
 varying vec3 vWorldNormal;
 varying vec3 vViewNormal;
 ${NOISE_GLSL}
 void main() {
   vec3 p = normalize(vObj);
-  float large = fbm(p * 2.2);
-  float mid = fbm(p * 7.0 + 3.0);
-  float fine = fbm(p * 28.0);
-
-  vec3 bright = mix(uRegolith, uDust, smoothstep(0.35, 0.7, mid) * 0.55);
-  vec3 dim = uRegolith * 0.38 + vec3(0.02, 0.03, 0.04);
-  vec3 albedo = mix(bright, dim, smoothstep(0.42, 0.62, large) * 0.75);
-  albedo *= 0.62 + 0.76 * fine;
-
-  float cap = smoothstep(0.935 + 0.03 * (mid - 0.5), 0.985, abs(p.y));
-  albedo = mix(albedo, mix(uFrost, uHalo, 0.15), cap * 0.8);
+  // Under a loaded map nobody sees this surface, so skip the noise (it is the costliest thing on screen).
+  vec3 albedo = uRegolith * 0.5;
+  if (uCovered < 0.5) {
+    float large = fbm(p * 2.2);
+    float mid = fbm(p * 7.0 + 3.0);
+    float fine = fbm(p * 28.0);
+    vec3 bright = mix(uRegolith, uDust, smoothstep(0.35, 0.7, mid) * 0.55);
+    vec3 dim = uRegolith * 0.38 + vec3(0.02, 0.03, 0.04);
+    albedo = mix(bright, dim, smoothstep(0.42, 0.62, large) * 0.75);
+    albedo *= 0.62 + 0.76 * fine;
+    float cap = smoothstep(0.935 + 0.03 * (mid - 0.5), 0.985, abs(p.y));
+    albedo = mix(albedo, mix(uFrost, uHalo, 0.15), cap * 0.8);
+  }
 
   float ndl = dot(normalize(vWorldNormal), uSun);
   float diffuse = smoothstep(-0.12, 0.85, ndl);
@@ -83,6 +86,7 @@ export function createGlobe(sun: SunUniform): Mesh {
       uFrost: { value: displayColor(PALETTE.frost) },
       uHalo: { value: displayColor(PALETTE.halo) },
       uStrength: { value: 1 },
+      uCovered: { value: 0 },
     },
   })
   return new Mesh(new SphereGeometry(MARS_RADIUS, 128, 96), material)

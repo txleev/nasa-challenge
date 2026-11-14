@@ -38,4 +38,15 @@ float fbm(vec3 p) {
   }
   return s;
 }
+/** Four octaves: for large, soft shapes where the last two of fbm add nothing visible. */
+float fbm4(vec3 p) {
+  float a = 0.5;
+  float s = 0.0;
+  for (int i = 0; i < 4; i++) {
+    s += a * vnoise(p);
+    p *= 2.03;
+    a *= 0.5;
+  }
+  return s;
+}
 `

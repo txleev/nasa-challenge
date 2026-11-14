@@ -4,7 +4,7 @@ import { MarsScene } from '../engine/MarsScene'
 import type { GroundPoint } from '../engine/mapTools'
 import type { TerrainLayerName } from '../engine/terrainMaterial'
 import type { RouteStats } from './RoutePanel'
-import type { ViewInfo } from './MapReadout'
+import type { ViewInfo } from '../lib/viewInfo'
 import type { ViewState } from '../lib/viewMachine'
 
 export interface MarsCanvasProps {

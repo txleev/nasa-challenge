@@ -36,34 +36,36 @@ const BAND_POLE = new Vector3(0.255, 0.63, -0.716).normalize()
 
 // ---- sky ------------------------------------------------------------------------------------------------------------
 
+// The sky is smooth, so its noise is worked out per vertex of a fine sphere and blended across each triangle: the
+// same look for a fraction of the cost of working it out for every pixel on screen.
 const skyVertex = /* glsl */ `
-varying vec3 vDir;
-void main() {
-  vDir = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`
-
-const skyFragment = /* glsl */ `
 uniform vec3 uBase;
 uniform vec3 uViolet;
 uniform vec3 uTeal;
 uniform vec3 uBand;
 uniform vec3 uPole;
-varying vec3 vDir;
+varying vec3 vColor;
 ${NOISE_GLSL}
 void main() {
-  vec3 d = normalize(vDir);
+  vec3 d = normalize(position);
   float band = exp(-pow(dot(d, uPole) / 0.24, 2.0));
-  float f1 = fbm(d * 2.1 + 3.0);
-  float f2 = fbm(d * 4.3 - 7.0);
+  float f1 = fbm4(d * 2.1 + 3.0);
+  float f2 = fbm4(d * 4.3 - 7.0);
   vec3 color = uBase;
-  color += uViolet * smoothstep(0.46, 0.86, f1) * 0.26;
-  color += uTeal * smoothstep(0.52, 0.9, f2) * 0.13;
+  color += uViolet * smoothstep(0.42, 0.8, f1) * 0.26;
+  color += uTeal * smoothstep(0.46, 0.84, f2) * 0.13;
   color += uBand * band * (0.07 + 0.22 * f2);
   // Dust lanes darken the band in places.
-  color *= 1.0 - band * 0.4 * smoothstep(0.55, 0.8, fbm(d * 9.0 + 1.7));
-  gl_FragColor = vec4(color, 1.0);
+  color *= 1.0 - band * 0.4 * smoothstep(0.5, 0.75, fbm4(d * 9.0 + 1.7));
+  vColor = color;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+const skyFragment = /* glsl */ `
+varying vec3 vColor;
+void main() {
+  gl_FragColor = vec4(vColor, 1.0);
 }
 `
 
@@ -81,7 +83,7 @@ export function createSky(): Mesh {
       uPole: { value: BAND_POLE.clone() },
     },
   })
-  const sky = new Mesh(new SphereGeometry(SKY_RADIUS, 48, 32), material)
+  const sky = new Mesh(new SphereGeometry(SKY_RADIUS, 192, 128), material)
   sky.renderOrder = -20
   return sky
 }
@@ -366,9 +368,9 @@ ${NOISE_GLSL}
 void main() {
   vec3 d = normalize(vPos);
   vec3 p = d * 3.2 + vec3(uTime * 0.012, 0.0, uTime * 0.007);
-  float n = fbm(p);
+  float n = fbm4(p);
   // Wisps stretched along the parallels, as Mars water-ice clouds often are.
-  float streak = fbm(vec3(p.x * 0.7, p.y * 5.0, p.z * 0.7) + 5.0);
+  float streak = fbm4(vec3(p.x * 0.7, p.y * 5.0, p.z * 0.7) + 5.0);
   float c = smoothstep(0.6, 0.84, n * 0.55 + streak * 0.55);
   c *= 0.5 + 0.5 * smoothstep(0.25, 0.85, abs(d.y)); // thicker toward the poles
   float light = smoothstep(-0.1, 0.45, dot(normalize(vWorldNormal), uSun));
