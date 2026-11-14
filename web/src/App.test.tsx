@@ -113,3 +113,18 @@ it('shows the pan and zoom hint on the surface only', async () => {
   await userEvent.click(back()!)
   expect(hint()).not.toBeInTheDocument()
 })
+
+it('credits the globe imagery in orbit and the site data on the surface', async () => {
+  render(<App />)
+  expect(screen.getByText(/Viking MDIM 2\.1 colour mosaic/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  expect(screen.getByText(/Mars 2020 terrain-relative-navigation/)).toBeInTheDocument()
+  expect(screen.queryByText(/colour mosaic, NASA \/ USGS, via NASA Trek/)).not.toBeInTheDocument()
+})
+
+it('credits nothing misleading when 3D is unavailable', () => {
+  vi.mocked(hasWebGL).mockReturnValue(false)
+  render(<App />)
+  expect(screen.queryByText(/Viking MDIM/)).not.toBeInTheDocument()
+})

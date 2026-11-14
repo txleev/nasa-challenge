@@ -2,7 +2,7 @@
 
 A browser prototype of Mars as a 3D globe. Three named places sit on it (Olympus Mons, Jezero and Gale). Pick one, from a pin on the globe or from the list, and the camera descends from orbit to a surface view with a title card and a short dossier. Escape or the back button returns you to orbit.
 
-The surface terrain is procedural for now. It is fed through a `TerrainProvider` interface so real NASA and USGS data can replace it later without touching the interface.
+The globe shows the real Viking colour map. Each place has one fixed map of real photo and elevation data (see "Real Mars data"). On the surface you can pan and zoom: drag, scroll wheel, two-finger pinch, arrow keys, `+` and `-`. If a site's data cannot load, the app falls back to an invented (procedural) surface and logs one console warning.
 
 ## Run it
 
@@ -20,7 +20,7 @@ No backend, and no requests to other sites at runtime: fonts, the globe picture 
 
 - `web/src/App.tsx` wires a small state machine (`lib/viewMachine.ts`) to the interface: orbit, descending, surface, ascending.
 - `web/src/engine/MarsScene.ts` owns the canvas (three.js): globe, atmosphere, stars, pins, picking, camera flights, terrain patch. React talks to it through `components/MarsCanvas.tsx`.
-- `engine/flight.ts` and `engine/terrain.ts` are plain TypeScript with unit tests; they need no WebGL.
+- `engine/flight.ts`, `engine/terrain.ts`, `engine/surfaceNav.ts` (pan and zoom maths), `engine/sitePack.ts` (pack format and loader), `engine/tiles.ts` and `engine/realTerrain.ts` are plain TypeScript with unit tests; they need no WebGL.
 - Place names, coordinates and facts are in `data/locations.ts` (draft copy, verify before sharing). All other user-facing text is in `data/strings.ts`.
 - Without WebGL the app shows a notice and the place list and dossiers still work.
 
@@ -41,7 +41,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 .venv/bin/python -I tools/fetch_locations.py        # Gazetteer coordinates
 .venv/bin/python -I tools/bake_global_image.py      # globe picture
 for id in olympus-mons jezero gale; do .venv/bin/python -I tools/bake_site.py $id; done
-.venv/bin/python -m unittest discover -s tools -t . # Python tests
+.venv/bin/python -m unittest tools.test_bake_site tools.test_bake_global_image tools.test_fetch_locations   # Python tests
 ```
 
 Sources and sizes are listed in `tools/sites.json`; what each pack actually used is recorded in its `meta.json`. What was checked, and the failures met on the way, is in `docs/superpowers/specs/2026-11-14-real-mars-data-spike.md`.
@@ -58,9 +58,16 @@ Finer data exists for Jezero and Gale (HiRISE, 1 m) but covers only part of the 
 
 **Licences are not settled.** No licence text was read for any product. USGS and NASA products are generally US government works, but the Robbins CTX mosaics carry a citation request, and other Mars datasets (HRSC terrain models) are published under CC BY-SA. The attribution lines are in each `meta.json`. Someone qualified must confirm the terms before the prototype leaves the team.
 
-## Where real data plugs in
+## Surface data and its limits
 
-Implement `TerrainProvider` (`engine/terrain.ts`): `getPatch(loc)` returns a geometry whose vertices already sit on the planet in world space, plus the height at the location's centre. Pass it as the `terrain` option when constructing `MarsScene`. Dataset names and licences must be checked when that work starts. A Python (FastAPI) service for proxying and caching tiles would sit next to `web/` as `api/`.
+`engine/terrain.ts` defines the `TerrainProvider` seam. The app uses `RealTerrainProvider` (builds a patch from a site pack, vertices on the planet so curvature is right) and falls back to `ProceduralTerrainProvider` when a pack is missing or invalid. To add a place: add it to `data/locations.ts` and `tools/sites.json`, run `tools/bake_site.py <id>`, and commit the pack.
+
+- **One fixed map per place.** Detail is the region width divided by the map's pixels: about 7.3 m/px photo at Jezero (30 km), 98 m/px at Gale (200 km) and 171 m/px at Olympus Mons (700 km). Heights are coarser (15 m, 195 m and 342 m per pixel). Big places are softer.
+- **Zoom range is about 3 times** below the starting view, and 1.5 times above it. Below the zoom floor the photo goes soft; nothing invented is added.
+- Heights are exaggerated (2 times, set per site in `meta.json`) because real relief is hard to see at this scale.
+- The photos carry their own shadows, so lighting on them is deliberately gentle.
+- Panning stops short of the map edge; beyond it the globe imagery shows.
+- Olympus Mons: the pin is at the Gazetteer centre of the edifice, which is about 35 km west and 20 km north of the summit caldera. There is a faint brightness seam in the photo at 225 degrees east where two CTX mosaics meet.
 
 ## Design
 

@@ -354,3 +354,59 @@ button:focus-visible {
     animation: none;
   }
 }
+
+/* Sources: bottom right over the globe; on a surface, right-aligned and centred in the bottom bar clear of Back. */
+.credits {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 0.6rem;
+  z-index: 25;
+  max-width: min(28rem, calc(100% - 2 * var(--gutter)));
+  color: var(--dust);
+  font-size: 0.7rem;
+  line-height: 1.25;
+  text-align: right;
+  pointer-events: none;
+}
+
+.credits p {
+  margin: 0;
+}
+
+.credits[data-surface='true'] {
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  height: var(--bar-height);
+  max-width: min(26rem, calc(50% - 6rem));
+}
+
+@media (max-width: 640px) {
+  .hint {
+    bottom: 5.4rem;
+  }
+
+  .credits {
+    bottom: 4.1rem;
+    left: var(--gutter);
+    text-align: left;
+  }
+
+  /* On a phone the bar is narrow: Back sits at the top of it and the sources run beneath. */
+  .back {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 0.5rem;
+  }
+
+  .credits[data-surface='true'] {
+    bottom: 0.25rem;
+    display: block;
+    height: auto;
+    max-width: none;
+    font-size: 0.6rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+}

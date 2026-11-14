@@ -1,10 +1,12 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { Credits } from './components/Credits'
 import { Dossier } from './components/Dossier'
 import { Fallback } from './components/Fallback'
 import { Letterbox } from './components/Letterbox'
 import { MarsCanvas } from './components/MarsCanvas'
 import { PlaceList } from './components/PlaceList'
 import { TitleCard } from './components/TitleCard'
+import { CREDITS } from './data/credits'
 import { getLocation, LOCATIONS } from './data/locations'
 import { STRINGS } from './data/strings'
 import { useReducedMotion } from './hooks/useReducedMotion'
@@ -42,6 +44,7 @@ export default function App() {
 
   const location = view.phase === 'orbit' ? undefined : getLocation(view.id)
   const showList = view.phase === 'orbit' || view.phase === 'ascending'
+  const creditLine = view.phase === 'orbit' || view.phase === 'ascending' ? CREDITS.globe : location && CREDITS.sites[location.id]
   const showBack = view.phase === 'descending' || view.phase === 'surface'
 
   return (
@@ -79,6 +82,7 @@ export default function App() {
       {webgl && view.phase === 'surface' && <p className="surface-hint">{STRINGS.surfaceHint}</p>}
       {webgl && location && <TitleCard key={location.id} location={location} />}
       {location && view.phase === 'surface' && <Dossier location={location} />}
+      {webgl && creditLine && <Credits lines={[creditLine]} surface={view.phase === 'surface'} />}
       {showBack && (
         <button ref={backRef} type="button" className="back" onClick={() => dispatch({ type: 'back' })}>
           {STRINGS.back}
