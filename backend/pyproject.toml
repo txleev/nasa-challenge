@@ -1,0 +1,14 @@
+[project]
+name = "martian-survival-map-backend"
+version = "0.1.0"
+description = "Data pipeline and backend for the Martian Survival Map (NASA Space Apps 2026)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "db: needs a PostgreSQL database (set DATABASE_URL); skipped otherwise",
+    "network: needs internet access to NASA/USGS; skipped with -m 'not network'",
+]

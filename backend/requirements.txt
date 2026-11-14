@@ -1,0 +1,10 @@
+numpy==2.5.4
+scipy==1.18.1
+rasterio==1.5.2
+shapely==2.2.0
+scikit-image==0.26.0
+pyproj==3.8.0
+PyYAML==6.0.3
+requests==2.34.2
+psycopg[binary]==3.3.9
+pytest==9.2.0

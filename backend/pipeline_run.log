@@ -1,0 +1,27 @@
+ Container backend-db-1 Running 
+ Container backend-db-1 Waiting 
+ Container backend-db-1 Healthy 
+ Container backend-backend-run-5a25c84d34ef Creating 
+ Container backend-backend-run-5a25c84d34ef Created 
+{"ts": "2026-11-14T11:55:58.035+00:00", "level": "INFO", "logger": "app.db", "msg": "applying migration 001_init.sql"}
+{"ts": "2026-11-14T11:55:58.284+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "migrations applied", "migrations": ["001_init.sql"]}
+{"ts": "2026-11-14T11:55:58.290+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "pipeline run started", "run_id": 1, "stages": ["fetch", "derive", "load"]}
+{"ts": "2026-11-14T11:55:58.295+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "dem ok", "step": "dem", "seconds": 0.01, "result": {"cached": true, "file": "data/raw/dem/dem_window.tif"}}
+{"ts": "2026-11-14T11:55:58.374+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "m2020_track ok", "step": "m2020_track", "seconds": 0.08, "result": {"waypoints_in_bbox": 1, "traverse_segments": 559}}
+{"ts": "2026-11-14T11:55:58.656+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "m2020_images ok", "step": "m2020_images", "seconds": 0.28, "result": {"images": 100, "geolocated": 100}}
+{"ts": "2026-11-14T11:55:59.575+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "trek ok", "step": "trek", "seconds": 0.92, "result": {"layers": 3}}
+{"ts": "2026-11-14T11:56:01.736+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "donki ok", "step": "donki", "seconds": 2.16, "result": {"window": ["2026-10-15", "2026-11-14"], "counts": {"CME": 86, "FLR": 13, "SEP": 0, "WSAEnlilSimulations": 57}, "mars_arrivals": 10, "risk": "NO-GO"}}
+{"ts": "2026-11-14T11:56:01.741+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "environment ok", "step": "environment", "seconds": 0.0, "result": {"baseline": "environment_baseline.json", "unverified_fields": ["reference"]}}
+{"ts": "2026-11-14T11:56:01.746+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "curiosity_path ok", "step": "curiosity_path", "seconds": 0.0, "result": {"status": "missing", "expected": "data/manual/curiosity_path.geojson"}}
+{"ts": "2026-11-14T11:56:02.076+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "worldview ok", "step": "worldview", "seconds": 0.33, "result": {"capabilities_mb": 5.3}}
+slope deg: p50=5.6 p90=16.4 p99=26.0 max=70.3
+roughness m: p50=0.163 p90=0.480
+share of cells slope>20deg: 4.8%  >30deg: 0.3%
+wrote derived layers to /app/data/sitepack/derived
+passable: 89.6% of 29507688 cells
+cost p50=1.53 p90=4.53
+{"ts": "2026-11-14T11:56:12.277+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "derive ok", "step": "derive", "seconds": 10.2, "result": {"layers": "slope, aspect, roughness, hillshade, cost, passable"}}
+wrote /app/data/sitepack/manifest.json with 6 raster layers
+{"ts": "2026-11-14T11:56:12.381+00:00", "level": "INFO", "logger": "pipeline.load_db", "msg": "database load complete", "counts": {"site": 1, "layers": 6, "waypoints": 1, "traverse_segments": 559, "images": 100, "space_weather_rows": 157, "environment": 1}}
+{"ts": "2026-11-14T11:56:12.381+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "load ok", "step": "load", "seconds": 0.1, "result": {"site": 1, "layers": 6, "waypoints": 1, "traverse_segments": 559, "images": 100, "space_weather_rows": 157, "environment": 1}}
+{"ts": "2026-11-14T11:56:12.390+00:00", "level": "INFO", "logger": "pipeline.run", "msg": "pipeline run finished", "run_id": 1, "status": "success"}

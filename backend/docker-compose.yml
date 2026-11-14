@@ -1,0 +1,44 @@
+# Local stack: PostGIS database + backend container.
+#
+#   cd backend
+#   docker compose up --build db              # start the database, wait until healthy
+#   docker compose run --rm backend           # fetch -> derive -> load, logs as JSON
+#   docker compose run --rm backend python -m pytest -q   # tests (DB tests included)
+#   docker compose down                       # keep data; `down -v` also wipes the DB volume
+#
+# Raw/derived files persist in ./data (bind mount), so re-runs reuse downloads.
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: mars
+      POSTGRES_PASSWORD: mars
+      POSTGRES_DB: mars
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # TCP check (-h 127.0.0.1): the init-time server only listens on a socket, so a
+    # socket check can pass before the real server is reachable from other containers.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U mars -d mars"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://mars:mars@db:5432/mars
+      LOG_FORMAT: json
+      LOG_LEVEL: INFO
+    volumes:
+      - ./data:/app/data
+
+volumes:
+  pgdata:

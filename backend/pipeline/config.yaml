@@ -1,0 +1,46 @@
+# Site pack configuration — the single source of truth for the pipeline.
+site:
+  name: jezero_delta
+  body: Mars
+  # Bounding box in planetocentric degrees (lon east 0..360 or -180..180)
+  # Traverse spans lat 18.42-18.50, lon 77.22-77.46 (see data/sitepack/traverse.geojson)
+  # Kept inside the HiRISE DTM extent (lat 18.31-18.67, lon 77.20-77.56).
+  bbox:
+    lat_min: 18.40
+    lat_max: 18.52
+    lon_min: 77.20
+    lon_max: 77.48
+  dem:
+    url: https://planetarymaps.usgs.gov/mosaic/mars2020_trn/HiRISE/JEZ_hirise_soc_006_DTM_MOLAtopography_DeltaGeoid_1m_Eqc_latTs0_lon0_blend40.tif
+    work_res_m: 2.0      # working resolution (native is 1 m)
+    mars_radius_m: 3396190
+
+sources:
+  m2020_traverse: https://mars.nasa.gov/mmgis-maps/M20/Layers/json/M20_traverse.json
+  m2020_waypoints: https://mars.nasa.gov/mmgis-maps/M20/Layers/json/M20_waypoints.json   # full list (not _current)
+  raw_images_api: https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json
+  trek_wmts_base: https://trek.nasa.gov/tiles/Mars/EQ
+  geologic_map_zip: https://pubs.usgs.gov/sim/3292/downloads/sim3292_database.zip   # ~790 MB, USGS SIM 3292
+  donki_base: https://ccmc.gsfc.nasa.gov/DONKI-API/get
+  gibs_wmts_base: https://gibs.earthdata.nasa.gov/wmts/epsg4326/best
+  pds_ppi_msl_search: https://pds-ppi.igpp.ucla.edu/search/?sc=MSL&t=RAD   # locate MSL RAD archive
+
+# Trek WMTS layers used by the planner (names verified against trek.nasa.gov capabilities).
+# Tile pattern: {base}/{Layer}/1.0.0//default/default028mm/{z}/{row}/{col}.{ext}  (double slash is required)
+trek_layers:
+  viking_color: {name: Mars_Viking_MDIM21_ClrMosaic_global_232m, ext: jpg}
+  mola_dem:     {name: Mars_MGS_MOLA_DEM_mosaic_global_463m_8, ext: png, note: "8-bit grayscale, NOT elevation"}
+  mola_shade:   {name: Mars_MGS_MOLA_ClrShade_merge_global_463m, ext: png}
+
+# Space-weather window for DONKI (days back from today)
+donki:
+  lookback_days: 30
+
+# Suit mobility model (tunable; used by costmap.py)
+suit:
+  max_walk_slope_deg: 20      # soft limit: cost rises steeply above this
+  no_go_slope_deg: 30         # hard obstacle
+  # RMS elevation residual in a 6 m window. Calibrated on the real traverse:
+  # 95th percentile of traversed cells = ~0.5 m (see validation in README).
+  max_roughness_m: 0.5
+  eva_max_hours: 6
