@@ -1,3 +1,4 @@
+import { capturePointer, releasePointer } from './pointerCapture'
 import {
   MathUtils,
   Mesh,
@@ -32,11 +33,30 @@ import { DEFAULT_IMAGERY } from './imagery'
 import { createPins } from './pins'
 import { createAtmosphere, createGlobe, createStars, type SunUniform } from './planet'
 import { PALETTE } from './shaders'
-import { ProceduralTerrainProvider, type TerrainProvider } from './terrain'
-import { createTerrainMaterial } from './terrainMaterial'
+import { FallbackTerrainProvider, RealTerrainProvider } from './realTerrain'
+import {
+  clipPlanes,
+  initialNav,
+  navLimits,
+  panByPixels,
+  poseForNav,
+  smoothNav,
+  zoomBy,
+  type NavLimits,
+  type NavState,
+} from './surfaceNav'
+import { ProceduralTerrainProvider, type TerrainPatch, type TerrainProvider } from './terrain'
+import { createRealTerrainMaterial, createTerrainMaterial } from './terrainMaterial'
 import { TiledGlobe } from './tiledGlobe'
 
 const IDLE_RESUME_MS = 2500
+/** Surface navigation input: keyboard pan step in pixel equivalents, keyboard zoom factors, wheel sensitivity. */
+const KEY_PAN_PX = 80
+const KEY_ZOOM_IN = 0.8
+const KEY_ZOOM_OUT = 1.25
+const WHEEL_ZOOM_PER_DELTA = 0.0015
+/** How quickly the camera follows the ground height under the view centre, per second. */
+const GROUND_FOLLOW_PER_SECOND = 10
 
 export interface SceneEvents {
   onPick(id: string): void
@@ -58,6 +78,8 @@ interface ActivePatch {
   loc: Location
   mesh: Mesh<BufferGeometry, ShaderMaterial>
   centerHeight: number
+  /** The provider's patch: ground heights, imagery size, and the textures this scene must dispose. */
+  terrain: TerrainPatch
 }
 
 /** The previous place's terrain, kept on screen while the camera leaves it. */
@@ -108,6 +130,17 @@ export class MarsScene {
   private patchOpacity = 0
   private outgoing: OutgoingPatch | null = null
 
+  // Surface navigation (mode 'surface' only). `navTarget` is where input wants the view; `navShown` eases toward it.
+  private navTarget: NavState = { lat: 0, lon: 0, altitude: 1 }
+  private navShown: NavState = { lat: 0, lon: 0, altitude: 1 }
+  private navLimits: NavLimits | null = null
+  private groundShown = 0
+  /** The camera's up direction at the surface; flights blend toward it, so leaving a panned view does not jump. */
+  private readonly surfaceUp = new Vector3(0, 1, 0)
+  private readonly pointers = new Map<number, { x: number; y: number }>()
+  private pinchDistance = 0
+  private clip = { near: 0.01, far: 200 }
+
   constructor(
     canvas: HTMLCanvasElement,
     events: SceneEvents,
@@ -116,9 +149,13 @@ export class MarsScene {
     this.canvas = canvas
     this.events = events
     this.reducedMotion = opts.reducedMotion
-    this.terrain = opts.terrain ?? new ProceduralTerrainProvider()
-
     this.renderer = new WebGLRenderer({ canvas, antialias: true })
+    this.terrain =
+      opts.terrain ??
+      new FallbackTerrainProvider(
+        new RealTerrainProvider({ maxTextureSize: this.renderer.capabilities.maxTextureSize }),
+        new ProceduralTerrainProvider(),
+      )
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setClearColor(PALETTE.twilight)
 
@@ -157,6 +194,9 @@ export class MarsScene {
     canvas.addEventListener('pointermove', this.onPointerMove)
     canvas.addEventListener('pointerup', this.onPointerUp)
     canvas.addEventListener('pointerleave', this.onPointerLeave)
+    canvas.addEventListener('pointercancel', this.onPointerCancel)
+    canvas.addEventListener('wheel', this.onWheel, { passive: false })
+    window.addEventListener('keydown', this.onKeyDown)
 
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(canvas)
@@ -181,6 +221,7 @@ export class MarsScene {
   descendTo(loc: Location): void {
     const token = this.beginTransition()
     this.activeLoc = loc
+    this.surfaceUp.copy(surfaceFrame(loc.lat, loc.lon).up)
     this.setPinTarget(0)
     this.ensurePatch(loc, token)
       .then((centerHeight) => {
@@ -218,6 +259,9 @@ export class MarsScene {
     this.canvas.removeEventListener('pointermove', this.onPointerMove)
     this.canvas.removeEventListener('pointerup', this.onPointerUp)
     this.canvas.removeEventListener('pointerleave', this.onPointerLeave)
+    this.canvas.removeEventListener('pointercancel', this.onPointerCancel)
+    this.canvas.removeEventListener('wheel', this.onWheel)
+    window.removeEventListener('keydown', this.onKeyDown)
     this.controls.dispose()
     this.tiledGlobe?.dispose()
     this.scene.traverse((object: Object3D) => {
@@ -240,6 +284,8 @@ export class MarsScene {
     this.controls.autoRotate = false
     this.idleResumeAt = 0
     this.activeFlight = null
+    this.pointers.clear()
+    this.navLimits = null // a flight is under way; surface input is ignored until the next descent ends
     return ++this.flightToken
   }
 
@@ -263,18 +309,23 @@ export class MarsScene {
   private async ensurePatch(loc: Location, token: number): Promise<number | null> {
     if (this.patch?.loc.id === loc.id) return this.patch.centerHeight
     this.retirePatch()
-    const { geometry, centerHeight } = await this.terrain.getPatch(loc)
+    const terrain = await this.terrain.getPatch(loc)
+    const { geometry, centerHeight } = terrain
     if (token !== this.flightToken) {
       geometry.dispose()
+      terrain.textures?.image.dispose()
+      terrain.textures?.tint.dispose()
       return null
     }
-    const material = createTerrainMaterial(this.sun, loc.spanDeg)
+    const material = terrain.textures
+      ? createRealTerrainMaterial(this.sun, terrain.textures, terrain.edgeFade)
+      : createTerrainMaterial(this.sun, loc.spanDeg)
     const mesh = new Mesh(geometry, material)
     mesh.renderOrder = 1
     mesh.frustumCulled = false
     mesh.visible = false
     this.scene.add(mesh)
-    this.patch = { loc, mesh, centerHeight }
+    this.patch = { loc, mesh, centerHeight, terrain }
     return centerHeight
   }
 
@@ -282,6 +333,8 @@ export class MarsScene {
     this.scene.remove(patch.mesh)
     patch.mesh.geometry.dispose()
     patch.mesh.material.dispose()
+    patch.terrain.textures?.image.dispose()
+    patch.terrain.textures?.tint.dispose()
   }
 
   private removePatch(): void {
@@ -347,7 +400,7 @@ export class MarsScene {
     this.camera.position.copy(pose.position)
     this.controls.target.copy(pose.target)
     const up = new Vector3(0, 1, 0)
-    if (this.activeLoc) up.lerp(surfaceFrame(this.activeLoc.lat, this.activeLoc.lon).up, this.cameraUpBlend).normalize()
+    if (this.activeLoc) up.lerp(this.surfaceUp, this.cameraUpBlend).normalize()
     this.camera.up.copy(up)
     this.camera.lookAt(pose.target)
   }
@@ -356,6 +409,7 @@ export class MarsScene {
     this.activeFlight = null
     if (kind === 'descend') {
       this.mode = 'surface'
+      this.startSurfaceNav()
     } else {
       this.removePatch()
       this.activeLoc = null
@@ -368,6 +422,61 @@ export class MarsScene {
       this.setPinTarget(1)
     }
     this.events.onFlightEnd()
+  }
+
+  // ---- surface navigation ---------------------------------------------------
+
+  /** Starts pan and zoom exactly where the descent ended: centred on the location at the initial altitude. */
+  private startSurfaceNav(): void {
+    const loc = this.activeLoc
+    const patch = this.patch
+    if (!loc || !patch) return
+    this.navTarget = initialNav(loc)
+    this.navShown = { ...this.navTarget }
+    this.navLimits = navLimits(loc, patch.terrain)
+    this.groundShown = patch.terrain.heightAt(loc.lat, loc.lon) ?? patch.centerHeight
+  }
+
+  private get navigating(): boolean {
+    return this.mode === 'surface' && this.activeFlight === null && this.navLimits !== null
+  }
+
+  /** Effective viewport height for pan maths: the camera's zoom (narrow screens) widens what a pixel covers. */
+  private panViewportHeight(): number {
+    return this.canvas.clientHeight * this.camera.zoom
+  }
+
+  private panBy(dxPx: number, dyPx: number): void {
+    if (!this.navLimits) return
+    this.navTarget = panByPixels(this.navTarget, this.navLimits, dxPx, dyPx, this.panViewportHeight())
+  }
+
+  private zoomNav(factor: number): void {
+    if (!this.navLimits) return
+    this.navTarget = zoomBy(this.navTarget, this.navLimits, factor)
+  }
+
+  /** Moves the camera to the eased navigation state and follows the ground under the view centre. */
+  private stepSurface(dt: number): void {
+    const patch = this.patch
+    if (!patch) return
+    this.navShown = smoothNav(this.navShown, this.navTarget, dt, this.reducedMotion)
+    const ground = patch.terrain.heightAt(this.navShown.lat, this.navShown.lon) ?? this.groundShown
+    this.groundShown += (ground - this.groundShown) * (this.reducedMotion ? 1 : Math.min(1, dt * GROUND_FOLLOW_PER_SECOND))
+    const pose = poseForNav(this.navShown, this.groundShown)
+    this.surfaceUp.copy(surfaceFrame(this.navShown.lat, this.navShown.lon).up)
+    this.cameraUpBlend = 1
+    this.applyPose(pose)
+  }
+
+  /** Near and far planes follow the distance to the target, so the ground stays unclipped from a few kilometres up. */
+  private updateClipPlanes(): void {
+    const { near, far } = clipPlanes(this.camera.position.distanceTo(this.controls.target))
+    if (near === this.clip.near && far === this.clip.far) return
+    this.clip = { near, far }
+    this.camera.near = near
+    this.camera.far = far
+    this.camera.updateProjectionMatrix()
   }
 
   // ---- pointer picking ------------------------------------------------------
@@ -392,14 +501,69 @@ export class MarsScene {
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button === 0) this.pointerDown = { x: event.clientX, y: event.clientY }
+    if (!this.navigating) return
+    capturePointer(this.canvas, event.pointerId)
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (this.pointers.size === 2) this.pinchDistance = this.currentPinchDistance()
+  }
+
+  private currentPinchDistance(): number {
+    const [a, b] = [...this.pointers.values()]
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    const previous = this.pointers.get(event.pointerId)
+    if (previous && this.navigating) {
+      this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (this.pointers.size === 1) {
+        this.panBy(event.clientX - previous.x, event.clientY - previous.y)
+      } else if (this.pointers.size === 2) {
+        const distance = this.currentPinchDistance()
+        // Fingers apart (distance grows) means zoom in, so the altitude shrinks by the inverse ratio.
+        if (distance > 0 && this.pinchDistance > 0) this.zoomNav(this.pinchDistance / distance)
+        this.pinchDistance = distance
+      }
+      return
+    }
     if (event.buttons !== 0) return
     this.setHover(this.pickAt(event.clientX, event.clientY))
   }
 
+  private readonly onPointerCancel = (event: PointerEvent): void => {
+    this.pointers.delete(event.pointerId)
+    this.pinchDistance = 0
+  }
+
+  private readonly onWheel = (event: WheelEvent): void => {
+    if (!this.navigating) return
+    event.preventDefault()
+    this.zoomNav(Math.exp(event.deltaY * WHEEL_ZOOM_PER_DELTA))
+  }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (!this.navigating || event.ctrlKey || event.metaKey || event.altKey) return
+    const target = event.target as HTMLElement | null
+    if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
+    switch (event.key) {
+      // The ground follows a drag, so a key that looks east is a drag to the left.
+      case 'ArrowLeft': this.panBy(KEY_PAN_PX, 0); break
+      case 'ArrowRight': this.panBy(-KEY_PAN_PX, 0); break
+      case 'ArrowUp': this.panBy(0, KEY_PAN_PX); break
+      case 'ArrowDown': this.panBy(0, -KEY_PAN_PX); break
+      case '+':
+      case '=': this.zoomNav(KEY_ZOOM_IN); break
+      case '-':
+      case '_': this.zoomNav(KEY_ZOOM_OUT); break
+      default: return
+    }
+    event.preventDefault()
+  }
+
   private readonly onPointerUp = (event: PointerEvent): void => {
+    this.pointers.delete(event.pointerId)
+    this.pinchDistance = 0
+    releasePointer(this.canvas, event.pointerId)
     const down = this.pointerDown
     this.pointerDown = null
     if (!down || !isClick(down, { x: event.clientX, y: event.clientY })) return
@@ -435,6 +599,8 @@ export class MarsScene {
 
     if (this.activeFlight) {
       this.stepFlight(now)
+    } else if (this.navigating) {
+      this.stepSurface(dt)
     } else if (this.mode === 'orbit') {
       if (!this.reducedMotion && !this.controls.autoRotate && this.idleResumeAt > 0 && now > this.idleResumeAt) {
         this.controls.autoRotate = true
@@ -442,6 +608,7 @@ export class MarsScene {
       this.controls.update()
     }
 
+    this.updateClipPlanes()
     this.camera.updateMatrixWorld()
     // Light the planet from the camera's upper left so every angle shows relief.
     this.sun.value.set(-0.6, 0.4, 0.7).transformDirection(this.camera.matrixWorld)

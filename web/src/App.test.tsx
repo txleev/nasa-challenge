@@ -101,3 +101,15 @@ it('moves keyboard focus to Back to orbit on descent, and to the place on return
   await userEvent.keyboard('{Escape}')
   expect(screen.getByRole('button', { name: /jezero crater/i })).toHaveFocus()
 })
+
+it('shows the pan and zoom hint on the surface only', async () => {
+  render(<App />)
+  const hint = () => screen.queryByText('Drag to move. Scroll or pinch to zoom.')
+  expect(hint()).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
+  expect(hint()).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  expect(hint()).toBeInTheDocument()
+  await userEvent.click(back()!)
+  expect(hint()).not.toBeInTheDocument()
+})

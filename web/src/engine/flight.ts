@@ -1,9 +1,8 @@
 import { Quaternion, Vector3 } from 'three'
 import type { Location } from '../data/locations'
-import { latLonToVector3, surfaceFrame } from '../lib/geo'
-import { MARS_RADIUS } from './constants'
+import { surfaceFrame } from '../lib/geo'
+import { initialNav, poseForNav } from './surfaceNav'
 
-const DEG = Math.PI / 180
 const ORBIT_DISTANCE = 3.2
 
 export interface Pose {
@@ -28,13 +27,9 @@ export function orbitPoseAbove(loc: Location): Pose {
   return { position: up.multiplyScalar(ORBIT_DISTANCE), target: new Vector3() }
 }
 
-/** Camera behind the location (toward the south) and above it, looking at it. */
+/** Camera behind the location (toward the south) and above it, looking at it: the start of surface navigation. */
 export function surfacePose(loc: Location, centerHeight: number): Pose {
-  const { up, north } = surfaceFrame(loc.lat, loc.lon)
-  const span = loc.spanDeg * DEG
-  const target = latLonToVector3(loc.lat, loc.lon, MARS_RADIUS + centerHeight)
-  const position = target.clone().addScaledVector(up, 0.55 * span).addScaledVector(north, -0.9 * span)
-  return { position, target }
+  return poseForNav(initialNav(loc), centerHeight)
 }
 
 export function flightDuration(spanDeg: number, reducedMotion: boolean): number {

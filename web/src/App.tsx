@@ -76,6 +76,7 @@ export default function App() {
         />
       )}
       {view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
+      {webgl && view.phase === 'surface' && <p className="surface-hint">{STRINGS.surfaceHint}</p>}
       {webgl && location && <TitleCard key={location.id} location={location} />}
       {location && view.phase === 'surface' && <Dossier location={location} />}
       {showBack && (

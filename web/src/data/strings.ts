@@ -2,6 +2,7 @@
 export const STRINGS = {
   appName: 'Areography',
   hint: 'Drag to turn. Pick a place.',
+  surfaceHint: 'Drag to move. Scroll or pinch to zoom.',
   listLabel: 'Places on Mars',
   back: 'Back to orbit',
   noWebGL: '3D view unavailable. Your browser could not start WebGL, so places are shown as a list.',

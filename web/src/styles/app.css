@@ -101,6 +101,24 @@ button:focus-visible {
   font-size: 0.95rem;
 }
 
+/* Surface: how to move, set in the top bar opposite the brand so it never covers the picture. */
+.surface-hint {
+  position: absolute;
+  top: 0;
+  right: var(--gutter);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  height: var(--bar-height);
+  max-width: calc(100% - 2 * var(--gutter) - 8rem);
+  margin: 0;
+  color: var(--dust);
+  font-size: 0.9rem;
+  line-height: 1.25;
+  text-align: right;
+  pointer-events: none;
+}
+
 /* Surface: letterbox bars close in */
 .letterbox {
   position: absolute;
