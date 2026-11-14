@@ -40,6 +40,7 @@ import { createPins } from './pins'
 import { createAtmosphere, createGlobe, type SunUniform } from './planet'
 import { createClouds, createGalaxies, createSky, createStarfield, Meteors } from './space'
 import { introReady, introSunDirection, revealAmount } from './intro'
+import { ringDrawCount, viewCovered } from './renderBudget'
 import { FallbackTerrainProvider, RealTerrainProvider } from './realTerrain'
 import {
   clipPlanes,
@@ -102,8 +103,8 @@ interface ActivePatch {
   centerHeight: number
   /** The provider's patch: ground heights, imagery size, and the textures this scene must dispose. */
   terrain: TerrainPatch
-  /** The coarser outer ring around the patch, drawn underneath it; null when none was baked. */
-  ringMesh: Mesh<BufferGeometry, ShaderMaterial> | null
+  /** The coarser rings around the patch, innermost first, each drawn under the one inside it; empty when none were baked. */
+  ringMeshes: Mesh<BufferGeometry, ShaderMaterial>[]
 }
 
 /** The previous place's terrain, kept on screen while the camera leaves it. */
@@ -133,6 +134,8 @@ export class MarsScene {
   private readonly tiledGlobe: TiledGlobe | null
   private readonly atmosphere: Mesh
   private readonly stars = createStarfield()
+  private readonly sky = createSky()
+  private readonly galaxies = createGalaxies()
   private readonly clouds: Mesh<SphereGeometry, ShaderMaterial>
   private readonly meteors = new Meteors()
   private readonly startedAt = performance.now()
@@ -191,6 +194,9 @@ export class MarsScene {
   private infoAt = 0
   private infoKey = ''
   private clip = { near: 0.01, far: 200 }
+  private readonly coverSphere = new Sphere(new Vector3(), MARS_RADIUS)
+  private readonly coverHit = new Vector3()
+  private readonly coverNdc = new Vector2()
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -209,6 +215,8 @@ export class MarsScene {
       )
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setClearColor(0x060913)
+    // Checking shader logs forces each compile to finish on the spot (a stall of hundreds of ms); keep it for development.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV
 
     this.camera = new PerspectiveCamera(40, 1, 0.01, 200)
     this.camera.position.copy(DEFAULT_ORBIT_POSE.position)
@@ -222,7 +230,7 @@ export class MarsScene {
     GlobalElevation.load()
       .then((g) => (this.globalElevation = g))
       .catch((error: unknown) => console.warn('No global elevation map; the orbit readout shows no heights.', error))
-    this.scene.add(createSky(), this.stars, createGalaxies(), this.meteors.group, this.globe, this.clouds, this.atmosphere, this.pins.group, this.route.group)
+    this.scene.add(this.sky, this.stars, this.galaxies, this.meteors.group, this.globe, this.clouds, this.atmosphere, this.pins.group, this.route.group)
     this.tiledGlobe = DEFAULT_IMAGERY
       ? new TiledGlobe(DEFAULT_IMAGERY, this.sun, undefined, { maxTextureSize: this.renderer.capabilities.maxTextureSize })
       : null
@@ -377,14 +385,24 @@ export class MarsScene {
     const material = terrain.textures
       ? createRealTerrainMaterial(this.sun, terrain.textures, terrain.edgeFade, range)
       : createTerrainMaterial(this.sun, loc.spanDeg)
-    // The ring draws first and the sharper site map over it.
-    const ringMesh = terrain.ring ? this.addTerrainMesh(terrain.ring.geometry, createRealTerrainMaterial(this.sun, terrain.ring.textures, terrain.ring.edgeFade, range), 1) : null
+    // The widest ring draws first, then each narrower one, and the sharp site map last, on top.
+    const rings = terrain.rings ?? []
+    const ringMeshes = rings.map((ring, i) =>
+      this.addTerrainMesh(ring.geometry, createRealTerrainMaterial(this.sun, ring.textures, ring.edgeFade, range), 1 + (rings.length - 1 - i) * 0.1),
+    )
     const mesh = this.addTerrainMesh(geometry, material, 2)
     // Send the large photo textures to the GPU now, before the flight starts, so they do not stall a frame mid-flight.
-    for (const texture of [terrain.textures?.image, terrain.textures?.tint, terrain.ring?.textures.image, terrain.ring?.textures.tint]) {
+    for (const texture of [terrain.textures?.image, terrain.textures?.tint, ...rings.flatMap((r) => [r.textures.image, r.textures.tint])]) {
       if (texture) this.renderer.initTexture(texture)
     }
-    this.patch = { loc, mesh, centerHeight, terrain, ringMesh }
+    this.patch = { loc, mesh, centerHeight, terrain, ringMeshes }
+    // Compile the terrain shader in parallel now, so the first frame that shows it does not wait for it. compileAsync
+    // only looks at visible meshes, and gathers them before it returns.
+    const fresh = [mesh, ...ringMeshes]
+    for (const m of fresh) m.visible = true
+    const compiled = this.renderer.compileAsync(this.scene, this.camera)
+    for (const m of fresh) m.visible = false
+    await compiled.catch(() => {}) // a failed compile shows up, as before, when the mesh is drawn
     return centerHeight
   }
 
@@ -399,7 +417,7 @@ export class MarsScene {
   }
 
   private disposePatch(patch: ActivePatch): void {
-    for (const mesh of [patch.mesh, patch.ringMesh]) {
+    for (const mesh of [patch.mesh, ...patch.ringMeshes]) {
       if (!mesh) continue
       this.scene.remove(mesh)
       mesh.material.dispose()
@@ -471,16 +489,40 @@ export class MarsScene {
     for (const p of [this.patch, this.outgoing?.patch]) {
       if (!p) continue
       setTerrainLayer(p.mesh.material, layer)
-      if (p.ringMesh) setTerrainLayer(p.ringMesh.material, layer)
+      for (const ringMesh of p.ringMeshes) setTerrainLayer(ringMesh.material, layer)
     }
   }
 
   private static setMeshOpacity(patch: ActivePatch, opacity: number): void {
-    for (const mesh of [patch.mesh, patch.ringMesh]) {
+    for (const mesh of [patch.mesh, ...patch.ringMeshes]) {
       if (!mesh) continue
       mesh.material.uniforms.uOpacity.value = opacity
       mesh.visible = opacity > 0.001
     }
+    // Once the layers are opaque, the middle of each ring is hidden under the layer inside it: leave it out of the draw.
+    patch.ringMeshes.forEach((mesh, i) => mesh.geometry.setDrawRange(0, ringDrawCount(patch.terrain.rings?.[i]?.openIndexCount, opacity)))
+  }
+
+  /**
+   * Whether the opaque part of the surface fills the whole view, so the sky, the globe and its atmosphere behind it
+   * cannot show and need not be drawn. Checks where the corners of the view meet the planet.
+   */
+  private groundFillsView(): boolean {
+    const patch = this.patch
+    if (!patch || this.outgoing || this.mode === 'orbit' || !patch.terrain.textures) return false
+    if ((patch.mesh.material.uniforms.uOpacity.value as number) < 0.999) return false
+    const { loc, terrain } = patch
+    const latSpanDeg = terrain.outer?.latSpanDeg ?? loc.spanDeg
+    const fade = terrain.outer?.edgeFade ?? terrain.edgeFade ?? 0.25
+    const region = { lat0: loc.lat, lon0: loc.lon, latSpanDeg, lonSpanDeg: latSpanDeg / Math.max(0.05, Math.cos(loc.lat * (Math.PI / 180))) }
+    const corners = [-1, 1].flatMap((x) =>
+      [-1, 1].map((y) => {
+        this.raycaster.setFromCamera(this.coverNdc.set(x, y), this.camera)
+        const hit = this.raycaster.ray.intersectSphere(this.coverSphere, this.coverHit)
+        return hit ? vector3ToLatLon(hit) : null
+      }),
+    )
+    return viewCovered(corners, region, fade)
   }
 
   private removePatch(): void {
@@ -909,8 +951,17 @@ export class MarsScene {
 
     // While a patch is on screen the globe stops writing depth, so crater floors that sit
     // below the sphere are not hidden by it. Pins are scaled away before that happens.
-    const patchShown = [this.patch, this.outgoing?.patch].some((p) => (p?.mesh.visible ?? false) || (p?.ringMesh?.visible ?? false))
+    const patchShown = [this.patch, this.outgoing?.patch].some((p) => (p?.mesh.visible ?? false) || (p?.ringMeshes.some((m) => m.visible) ?? false))
     ;(this.globe.material as ShaderMaterial).depthWrite = !patchShown
+
+    // Behind ground that fills the view, the sky and the globe are hidden: skip them (each is a full-screen pass).
+    const behind = !this.groundFillsView()
+    for (const o of [this.sky, this.stars, this.galaxies, this.meteors.group, this.globe, this.atmosphere]) o.visible = behind
+    if (this.tiledGlobe) this.tiledGlobe.group.visible = behind
+    this.clouds.visible &&= behind
+    this.atmosphere.visible &&= glow > 0.001
+    // Under the loaded map with a patch shown, the drawn globe writes neither colour nor depth: drawing it does nothing.
+    this.globe.visible &&= globeMaterial.colorWrite || globeMaterial.depthWrite
 
     this.renderer.render(this.scene, this.camera)
   }
@@ -921,7 +972,9 @@ function disposeTerrain(terrain: TerrainPatch): void {
   terrain.geometry.dispose()
   terrain.textures?.image.dispose()
   terrain.textures?.tint.dispose()
-  terrain.ring?.geometry.dispose()
-  terrain.ring?.textures.image.dispose()
-  terrain.ring?.textures.tint.dispose()
+  for (const ring of terrain.rings ?? []) {
+    ring.geometry.dispose()
+    ring.textures.image.dispose()
+    ring.textures.tint.dispose()
+  }
 }

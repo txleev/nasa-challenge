@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Texture } from 'three'
+import { LinearFilter, LinearMipmapLinearFilter, Texture } from 'three'
 import type { Location } from '../data/locations'
-import { latLonToVector3 } from '../lib/geo'
-import { MARS_RADIUS, MARS_RADIUS_KM } from './constants'
+import { MARS_RADIUS_KM } from './constants'
+import { geometryFromArrays, workerGridBuilder, type GridBuilder } from './gridBuild'
+import { workerImageDecoder } from './imageDecode'
 import { SitePack, SitePackError } from './sitePack'
 import type { TerrainLayer, TerrainPatch, TerrainProvider } from './terrain'
 
@@ -9,12 +10,13 @@ import type { TerrainLayer, TerrainPatch, TerrainProvider } from './terrain'
 export const REAL_EDGE_FADE = 0.12
 /** Fraction of the outer ring faded at its edge into the globe. */
 export const RING_EDGE_FADE = 0.2
-/** How far the ring sinks under the middle of the site map, as a fraction of the site map's width. */
-const RING_SINK = 0.01
+/** The most rings tried around a site: `<id>-ring`, `<id>-ring2`, ... each wider than the last. */
+const MAX_RINGS = 3
 /** Over a ring the site map fades over a wider band, so the change of sharpness is gradual. */
 export const SITE_FADE_OVER_RING = 0.2
 const TINT_SIZE = 256
-const ANISOTROPY = 8
+/** Enough for the oblique views near the horizon; higher costs frame time on every textured pixel. */
+const ANISOTROPY = 4
 
 /** Halves `native` until it fits the GPU's largest texture. */
 export function chooseTextureSize(native: number, maxTextureSize: number): number {
@@ -26,18 +28,11 @@ export function chooseTextureSize(native: number, maxTextureSize: number): numbe
 type LoadPack = (id: string) => Promise<SitePack>
 type LoadTexture = (url: string, size: number) => Promise<Texture>
 
-/** Fetches an image, shrinks it to `size` square when it is larger, and wraps it as a texture (not flipped, no colour conversion). */
+const decodeImage = workerImageDecoder()
+
+/** Fetches and decodes an image (on a worker), shrunk to `size` square when larger, as a texture (not flipped, no colour conversion). */
 const fetchTexture: LoadTexture = async (url, size) => {
-  const response = await fetch(url)
-  if (!response.ok) throw new SitePackError(`${url} returned HTTP ${response.status}`)
-  const blob = await response.blob()
-  let bitmap = await createImageBitmap(blob)
-  if (bitmap.width > size) {
-    const small = await createImageBitmap(bitmap, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' })
-    bitmap.close()
-    bitmap = small
-  }
-  const texture = new Texture(bitmap)
+  const texture = new Texture(await decodeImage(url, size))
   texture.flipY = false // ImageBitmap textures cannot flip, so the shader does (row 0 is the north edge)
   texture.generateMipmaps = true
   texture.minFilter = LinearMipmapLinearFilter
@@ -57,16 +52,25 @@ export class RealTerrainProvider implements TerrainProvider {
   private readonly maxTextureSize: number
   private readonly loadPack: LoadPack
   private readonly loadTexture: LoadTexture
+  private readonly build: GridBuilder
   private readonly packs = new Map<string, Promise<SitePack>>()
 
   constructor(
-    opts: { segments?: number; ringSegments?: number; maxTextureSize?: number; load?: LoadPack; loadTexture?: LoadTexture } = {},
+    opts: {
+      segments?: number
+      ringSegments?: number
+      maxTextureSize?: number
+      load?: LoadPack
+      loadTexture?: LoadTexture
+      build?: GridBuilder
+    } = {},
   ) {
     this.segments = Math.max(2, Math.round(opts.segments ?? 512))
-    this.ringSegments = Math.max(2, Math.round(opts.ringSegments ?? 256))
+    this.ringSegments = Math.max(2, Math.round(opts.ringSegments ?? 512))
     this.maxTextureSize = opts.maxTextureSize ?? 4096
     this.loadPack = opts.load ?? ((id) => SitePack.load(id))
     this.loadTexture = opts.loadTexture ?? fetchTexture
+    this.build = opts.build ?? workerGridBuilder()
   }
 
   private pack(id: string): Promise<SitePack> {
@@ -95,16 +99,24 @@ export class RealTerrainProvider implements TerrainProvider {
 
     const imageSize = chooseTextureSize(meta.imageSize, this.maxTextureSize)
     const tintSize = chooseTextureSize(TINT_SIZE, this.maxTextureSize)
-    const [image, tint, ring] = await Promise.all([
+    const [image, tint, rings] = await Promise.all([
       this.loadTexture(`${packUrl(loc.id)}image.webp`, imageSize),
       this.loadTexture(`${packUrl(loc.id)}tint.webp`, tintSize),
-      this.ring(loc, pack),
+      this.rings(loc, pack),
     ])
 
     const worldPerMetre = meta.exaggeration / (MARS_RADIUS_KM * 1000)
-    const geometry = buildGrid(pack, this.segments, worldPerMetre)
-    const metresAt = (lat: number, lon: number) => pack.heightAtMetres(lat, lon) ?? ring?.pack.heightAtMetres(lat, lon) ?? null
-    const heights = [meta.heightMinM, meta.heightMaxM, ...(ring ? [ring.pack.meta.heightMinM, ring.pack.meta.heightMaxM] : [])]
+    const geometry = geometryFromArrays(await this.build({ pack: pack.data(), segments: this.segments, worldPerMetre }))
+    const layers = [pack, ...rings.map((r) => r.pack)]
+    const metresAt = (lat: number, lon: number) => {
+      for (const layer of layers) {
+        const metres = layer.heightAtMetres(lat, lon)
+        if (metres !== null) return metres
+      }
+      return null
+    }
+    const heights = layers.flatMap((l) => [l.meta.heightMinM, l.meta.heightMaxM])
+    const widest = rings.at(-1)
 
     return {
       geometry,
@@ -118,99 +130,67 @@ export class RealTerrainProvider implements TerrainProvider {
       worldPerMetre,
       metersPerPixel: (loc.regionKm * 1000) / imageSize,
       textures: { image, tint },
-      edgeFade: ring ? SITE_FADE_OVER_RING : REAL_EDGE_FADE,
+      edgeFade: widest ? SITE_FADE_OVER_RING : REAL_EDGE_FADE,
       heightRange: { min: Math.min(...heights), max: Math.max(...heights) },
-      ...(ring ? { ring: ring.layer, outer: { latSpanDeg: ring.pack.meta.region.latSpanDeg, edgeFade: RING_EDGE_FADE } } : {}),
+      ...(widest
+        ? { rings: rings.map((r) => r.layer), outer: { latSpanDeg: widest.pack.meta.region.latSpanDeg, edgeFade: RING_EDGE_FADE } }
+        : {}),
     }
   }
 
   /**
-   * The coarser map around the site (`<id>-ring`), or null when there is none. It uses the site map's exaggeration so
-   * the two meet, and sinks under the middle of the site map so the sharper map always draws on top.
+   * The coarser maps around the site (`<id>-ring`, `<id>-ring2`, ...), innermost first; empty when there are none. They
+   * use the site map's exaggeration so all layers meet, and each one is shaped to stay under the layer inside it, so
+   * the sharper map always draws on top. The first missing or unusable ring ends the list.
    */
-  private async ring(loc: Location, site: SitePack): Promise<{ pack: SitePack; layer: TerrainLayer } | null> {
-    const id = `${loc.id}-ring`
-    try {
-      const pack = await this.pack(id)
-      const r = pack.meta.region
-      const s = site.meta.region
-      if (Math.abs(r.lat0 - s.lat0) > 1e-4 || Math.abs(r.lon0 - s.lon0) > 1e-4 || r.latSpanDeg <= s.latSpanDeg) {
-        throw new SitePackError(`the ${id} pack is not centred on ${loc.id} or is not wider than it`)
+  private async rings(loc: Location, site: SitePack): Promise<{ pack: SitePack; layer: TerrainLayer }[]> {
+    const ids = Array.from({ length: MAX_RINGS }, (_, i) => (i === 0 ? `${loc.id}-ring` : `${loc.id}-ring${i + 1}`))
+    const packs = ids.map((id) => this.pack(id)) // start every download at once
+    for (const pending of packs) pending.catch(() => {}) // the ones past the first missing ring are never awaited
+    const worldPerMetre = site.meta.exaggeration / (MARS_RADIUS_KM * 1000)
+    const out: { pack: SitePack; layer: TerrainLayer }[] = []
+    let inner = site
+    let innerFade = SITE_FADE_OVER_RING
+    for (const [i, id] of ids.entries()) {
+      let pack: SitePack
+      try {
+        pack = await packs[i]
+      } catch (error) {
+        // Most sites have fewer rings than the most tried; only a missing first ring is worth a note.
+        if (i === 0) console.info(`No outer ring for ${loc.id}; the globe shows beyond the site map:`, error)
+        break
       }
-      const imageSize = chooseTextureSize(pack.meta.imageSize, this.maxTextureSize)
-      const [image, tint] = await Promise.all([
-        this.loadTexture(`${packUrl(id)}image.webp`, imageSize),
-        this.loadTexture(`${packUrl(id)}tint.webp`, chooseTextureSize(TINT_SIZE, this.maxTextureSize)),
-      ])
-      const worldPerMetre = site.meta.exaggeration / (MARS_RADIUS_KM * 1000)
-      const sinkDepth = RING_SINK * s.latSpanDeg * (Math.PI / 180) * MARS_RADIUS
-      const sink = (lat: number, lon: number) => {
-        const u = (lon - s.lon0) / s.lonSpanDeg + 0.5
-        const v = (lat - s.lat0) / s.latSpanDeg + 0.5
-        const edge = Math.min(u, 1 - u, v, 1 - v)
-        return edge <= 0 ? 0 : sinkDepth * Math.min(1, edge / SITE_FADE_OVER_RING)
+      try {
+        const r = pack.meta.region
+        const s = inner.meta.region
+        if (Math.abs(r.lat0 - s.lat0) > 1e-4 || Math.abs(r.lon0 - s.lon0) > 1e-4 || r.latSpanDeg <= s.latSpanDeg) {
+          throw new SitePackError(`the ${id} pack is not centred on ${loc.id} or is not wider than the map inside it`)
+        }
+        const imageSize = chooseTextureSize(pack.meta.imageSize, this.maxTextureSize)
+        const [image, tint] = await Promise.all([
+          this.loadTexture(`${packUrl(id)}image.webp`, imageSize),
+          this.loadTexture(`${packUrl(id)}tint.webp`, chooseTextureSize(TINT_SIZE, this.maxTextureSize)),
+        ])
+        const arrays = await this.build({
+          pack: pack.data(),
+          segments: this.ringSegments,
+          worldPerMetre,
+          inner: { pack: inner.data(), fade: innerFade },
+        })
+        const layer = { geometry: geometryFromArrays(arrays), textures: { image, tint }, edgeFade: RING_EDGE_FADE, openIndexCount: arrays.openIndexCount }
+        out.push({ pack, layer })
+        inner = pack
+        innerFade = RING_EDGE_FADE
+      } catch (error) {
+        console.info(`Not using ${id}; ${loc.id} keeps ${i} ring(s):`, error)
+        break
       }
-      const geometry = buildGrid(pack, this.ringSegments, worldPerMetre, sink)
-      return {
-        pack,
-        layer: { geometry, textures: { image, tint }, edgeFade: RING_EDGE_FADE },
-      }
-    } catch (error) {
-      console.info(`No outer ring for ${loc.id}; the globe shows beyond the site map:`, error)
-      return null
     }
+    return out
   }
 }
 
 const packUrl = (id: string) => `${import.meta.env.BASE_URL}sites/${id}/`
-
-/**
- * A (segments + 1)^2 grid over the pack's region. Vertices sit on the sphere at their latitude and longitude, raised by
- * the exaggerated height and lowered by `sink` (world units) where given. `aHeight` keeps the real height in metres for
- * the elevation layer.
- */
-function buildGrid(pack: SitePack, segments: number, worldPerMetre: number, sink?: (lat: number, lon: number) => number): BufferGeometry {
-  const { region } = pack.meta
-  const n = segments + 1
-  const positions = new Float32Array(n * n * 3)
-  const uvs = new Float32Array(n * n * 2)
-  const heights = new Float32Array(n * n)
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const u = i / segments // west to east
-      const v = j / segments // south to north
-      const lat = region.lat0 + (v - 0.5) * region.latSpanDeg
-      const lon = region.lon0 + (u - 0.5) * region.lonSpanDeg
-      const metres = pack.heightAtUv(u, 1 - v)
-      const p = latLonToVector3(lat, lon, MARS_RADIUS + metres * worldPerMetre - (sink ? sink(lat, lon) : 0))
-      const k = j * n + i
-      positions.set([p.x, p.y, p.z], k * 3)
-      uvs.set([u, v], k * 2)
-      heights[k] = metres
-    }
-  }
-
-  const indices = new Uint32Array(segments * segments * 6)
-  let w = 0
-  for (let j = 0; j < segments; j++) {
-    for (let i = 0; i < segments; i++) {
-      const a = j * n + i
-      const b = a + 1
-      const c = a + n
-      const d = c + 1
-      indices.set([a, b, c, b, d, c], w) // counter-clockwise seen from above, as in the procedural patch
-      w += 6
-    }
-  }
-
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new BufferAttribute(uvs, 2))
-  geometry.setAttribute('aHeight', new BufferAttribute(heights, 1))
-  geometry.setIndex(new BufferAttribute(indices, 1))
-  geometry.computeVertexNormals()
-  return geometry
-}
 
 /** Tries the primary provider and, on any error, logs one warning and builds the patch from the fallback. */
 export class FallbackTerrainProvider implements TerrainProvider {

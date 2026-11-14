@@ -128,6 +128,11 @@ export class SitePack {
     this.heights = heights
   }
 
+  /** The pack as plain data (for a worker). The heights are the pack's own array, not a copy. */
+  data(): { meta: SiteMeta; heights: Uint16Array } {
+    return { meta: this.meta, heights: this.heights }
+  }
+
   /** Height above the Mars datum in metres (not exaggerated), bilinear between nodes. `null` outside the region. */
   heightAtMetres(latDeg: number, lonDeg: number): number | null {
     const { region } = this.meta

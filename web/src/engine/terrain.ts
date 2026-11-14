@@ -70,6 +70,11 @@ export interface TerrainLayer {
   geometry: BufferGeometry
   textures: { image: Texture; tint: Texture }
   edgeFade: number
+  /**
+   * Triangles (as an index count, from the start of the index) that can show while the layer inside this one is fully
+   * opaque; the rest lie under it and can be left out of the draw. Absent means all of them.
+   */
+  openIndexCount?: number
 }
 
 export interface TerrainPatch {
@@ -87,11 +92,11 @@ export interface TerrainPatch {
   edgeFade: number
   /** Lowest and highest real height in metres over the patch and its ring (geometry has `aHeight`), for elevation colours. */
   heightRange?: { min: number; max: number }
-  /** The coarser surface around the patch, when one was baked. */
-  ring?: TerrainLayer
-  /** How far the ring reaches, for navigation (absent without a ring). */
+  /** Coarser surfaces around the patch, innermost first, when they were baked. Each sits under the one inside it. */
+  rings?: TerrainLayer[]
+  /** How far the widest ring reaches, for navigation (absent without a ring). */
   outer?: { latSpanDeg: number; edgeFade: number }
-  /** Real ground height in metres (no exaggeration) from the patch, then the ring; null off both or when invented. */
+  /** Real ground height in metres (no exaggeration) from the patch, then each ring outward; null off all or when invented. */
   metresAt?(latDeg: number, lonDeg: number): number | null
   /** World units per metre of real height as drawn (exaggeration included). */
   worldPerMetre?: number
