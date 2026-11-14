@@ -156,3 +156,10 @@ def test_bad_status_is_rejected_by_check_constraint(pg):
     with pytest.raises(psycopg.errors.CheckViolation):
         with pg.cursor() as cur:
             cur.execute("UPDATE pipeline_runs SET status = 'bogus' WHERE id = %s", (run_id,))
+
+
+def test_success_with_warnings_status_is_accepted(pg):
+    """Migration 002 added this status; before it, warnings were recorded as success."""
+    with pg.cursor() as cur:
+        cur.execute("INSERT INTO pipeline_runs (stages, status) VALUES (ARRAY['fetch'], 'success_with_warnings') RETURNING status")
+        assert cur.fetchone()[0] == "success_with_warnings"

@@ -26,6 +26,14 @@ class RateLimited(RuntimeError):
     """Server asked us to back off for longer than a pipeline run should wait."""
 
 
+class SourceWarning(Exception):
+    """A source could not produce its data (for example a missing input file).
+
+    The run continues, the step is logged as WARNING, and the run status becomes
+    success_with_warnings instead of a silent OK.
+    """
+
+
 def make_session() -> requests.Session:
     s = requests.Session()
     s.headers["User-Agent"] = USER_AGENT

@@ -28,6 +28,8 @@ def test_run_step_records_failure_and_continues(capsys):
 
     class Rec:
         failed = 0
+        warnings = 0
+        steps = 0
 
         def event(self, *a, **k):
             calls.append(a)
@@ -45,11 +47,13 @@ def test_run_step_records_failure_and_continues(capsys):
 def test_run_step_treats_not_implemented_as_skip():
     class Rec:
         failed = 0
+        warnings = 0
+        steps = 0
 
         def event(self, *a, **k):
             self.last = a
 
     rec = Rec()
     assert run.run_step(rec, "geo", lambda: (_ for _ in ()).throw(NotImplementedError("later"))) is True
-    assert rec.failed == 0 and rec.last[1] == "WARNING"
+    assert rec.failed == 0 and rec.warnings == 1 and rec.last[1] == "WARNING"
 

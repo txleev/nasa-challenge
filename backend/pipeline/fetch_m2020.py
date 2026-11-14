@@ -19,13 +19,16 @@ HEADERS = {"User-Agent": "martian-survival-map/0.1 (research prototype)"}
 
 
 def cached_get_json(url: str, path: Path) -> dict:
-    if path.exists():
+    """Download once per URL. A sidecar `<file>.url` records which URL the cache came from."""
+    sidecar = path.with_name(path.name + ".url")
+    if path.exists() and sidecar.exists() and sidecar.read_text().strip() == url:
         return json.loads(path.read_text())
     path.parent.mkdir(parents=True, exist_ok=True)
     r = requests.get(url, headers=HEADERS, timeout=60)
     r.raise_for_status()
     data = r.json()
     path.write_text(json.dumps(data))
+    sidecar.write_text(url)
     return data
 
 

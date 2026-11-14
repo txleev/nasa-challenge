@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 from pipeline.config_util import ROOT
-from pipeline.sources.base import DataSource
+from pipeline.sources.base import DataSource, SourceWarning
 
 MANUAL = ROOT / "data" / "manual" / "curiosity_path.geojson"
 SITEPACK = ROOT / "data" / "sitepack"
@@ -35,7 +35,7 @@ class CuriosityPath(DataSource):
     def fetch(self) -> dict:
         # Nothing to download: the source is a manual trace. Validate and publish it.
         if not MANUAL.exists():
-            return {"status": "missing", "expected": str(MANUAL.relative_to(ROOT))}
+            raise SourceWarning(f"hand-traced path missing: data/manual/{MANUAL.name}")
         gj = json.loads(MANUAL.read_text())
         info = validate_path(gj)
         SITEPACK.mkdir(parents=True, exist_ok=True)

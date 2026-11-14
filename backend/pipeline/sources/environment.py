@@ -62,5 +62,17 @@ class Environment(DataSource):
         baseline = json.loads(BASELINE.read_text())
         SITEPACK.mkdir(parents=True, exist_ok=True)
         (SITEPACK / "environment_baseline.json").write_text(json.dumps(baseline, indent=1))
-        unverified = [k for k, v in baseline.items() if isinstance(v, dict) and v.get("verified") is False]
+        unverified = unverified_paths(baseline)
         return {"baseline": BASELINE.name, "unverified_fields": unverified}
+
+
+def unverified_paths(node, prefix: str = "") -> list[str]:
+    """Dotted paths of every dict that carries verified == False, at any depth."""
+    found: list[str] = []
+    if isinstance(node, dict):
+        if node.get("verified") is False:
+            found.append(prefix or "(root)")
+        for key, value in node.items():
+            if key != "verified":
+                found.extend(unverified_paths(value, f"{prefix}.{key}" if prefix else key))
+    return found

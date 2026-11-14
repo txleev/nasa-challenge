@@ -1,11 +1,13 @@
-# Local stack: PostGIS database + backend container.
+# Local stack for the backend and its infrastructure.
 #
 #   cd backend
-#   docker compose up --build db              # start the database, wait until healthy
-#   docker compose run --rm backend           # fetch -> derive -> load, logs as JSON
-#   docker compose run --rm backend python -m pytest -q   # tests (DB tests included)
-#   docker compose down                       # keep data; `down -v` also wipes the DB volume
+#   docker compose up -d db redis redpanda storage   # infrastructure, wait until healthy
+#   docker compose run --rm backend                  # fetch -> derive -> load, JSON logs
+#   docker compose run --rm backend python -m pytest -q
+#   docker compose down                              # keeps volumes; `down -v` wipes them
 #
+# Host ports: 5432 PostgreSQL, 6379 Redis, 9092 Kafka API, 9000/9001 object storage (S3 API / console).
+# Dev credentials below are for local use only. Do not reuse them anywhere else.
 # Raw/derived files persist in ./data (bind mount), so re-runs reuse downloads.
 
 services:
@@ -28,6 +30,64 @@ services:
       retries: 20
       start_period: 10s
 
+  # Key-value store: live trip state for the HUD, route cache, rate limits.
+  # AOF persistence so a restart does not lose live state.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Trip event log (Kafka API). Single node, no ZooKeeper. Replays a trip after the fact.
+  # Advertised address is the service name, so other containers can reach it.
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.4
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:9092
+    ports:
+      - "9092:9092"
+    volumes:
+      - redpandadata:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "info"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # Object storage (S3 API). Holds images, rasters and long-term trip archives.
+  # RustFS is the same image the other local project uses; MinIO images are not
+  # pullable from the registries we can reach.
+  storage:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_ACCESS_KEY: marsdev
+      RUSTFS_SECRET_KEY: marsdev-secret-123
+      RUSTFS_OBS_LOGGER_LEVEL: info
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - storagedata:/data
+
   backend:
     build: .
     depends_on:
@@ -35,6 +95,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://mars:mars@db:5432/mars
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BROKERS: redpanda:9092
+      S3_ENDPOINT: http://storage:9000
       LOG_FORMAT: json
       LOG_LEVEL: INFO
     volumes:
@@ -42,3 +105,6 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
+  redpandadata:
+  storagedata:

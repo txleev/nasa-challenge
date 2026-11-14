@@ -24,9 +24,25 @@ from app import db, settings
 from app.logging_setup import setup_logging
 from pipeline import load_db
 from pipeline.sources import DEFAULT_SOURCES, REGISTRY
+from pipeline.sources.base import SourceWarning
 
 log = logging.getLogger("pipeline.run")
 STAGES = ("fetch", "derive", "load")
+
+
+def final_status(failed: int, warnings: int, steps: int) -> str:
+    """Run status from step outcomes.
+
+    success               every step ok
+    success_with_warnings no failures, but some step reported a warning (missing input)
+    partial               some steps failed, others succeeded
+    failed                every step failed (or none ran)
+    """
+    if steps == 0 or failed == steps:
+        return "failed"
+    if failed:
+        return "partial"
+    return "success_with_warnings" if warnings else "success"
 
 
 class RunRecorder:
@@ -36,6 +52,8 @@ class RunRecorder:
         self.conn = conn
         self.run_id: int | None = None
         self.failed = 0
+        self.warnings = 0
+        self.steps = 0
         if conn is not None:
             with conn.cursor() as cur:
                 cur.execute(
@@ -63,23 +81,30 @@ class RunRecorder:
             return
         import json
 
+        details = {"steps": self.steps, "failed_steps": self.failed, "warning_steps": self.warnings}
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE pipeline_runs SET finished_at = now(), status = %s, details = %s::jsonb WHERE id = %s",
-                (status, json.dumps({"failed_steps": self.failed}), self.run_id),
+                (status, json.dumps(details), self.run_id),
             )
         self.conn.commit()
-        log.info("pipeline run finished", extra={"run_id": self.run_id, "status": status})
+        log.info("pipeline run finished", extra={"run_id": self.run_id, "status": status, **details})
 
 
 def run_step(rec: RunRecorder, step: str, fn) -> bool:
-    """Run one step, log timing and outcome, return True on success."""
+    """Run one step and log its outcome. Returns False only when the step failed.
+
+    SourceWarning and NotImplementedError are warnings: the step did not produce its
+    data, but the run carries on and the status reflects it.
+    """
+    rec.steps += 1
     started = time.perf_counter()
     try:
         result = fn() or {}
-    except NotImplementedError as e:
-        log.warning("%s skipped: %s", step, e)
-        rec.event(step, "WARNING", f"skipped: {e}")
+    except (SourceWarning, NotImplementedError) as e:
+        rec.warnings += 1
+        log.warning("%s: %s", step, e, extra={"step": step})
+        rec.event(step, "WARNING", str(e))
         return True
     except Exception as e:  # keep other steps running
         rec.failed += 1
@@ -154,11 +179,11 @@ def main(argv: list[str] | None = None) -> int:
         if "load" in stages:
             run_step(rec, "load", lambda: load_stage(conn))
     finally:
-        status = "success" if rec.failed == 0 else ("partial" if rec.failed < len(names) else "failed")
-        rec.finish(status)
+        rec.finish(final_status(rec.failed, rec.warnings, rec.steps))
         if conn is not None:
             conn.close()
-    return 0 if rec.failed == 0 else 1
+    # Exit 0 for success and success_with_warnings; 1 when something failed
+    return 1 if rec.failed else 0
 
 
 if __name__ == "__main__":
