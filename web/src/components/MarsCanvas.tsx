@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { getLocation } from '../data/locations'
 import { MarsScene } from '../engine/MarsScene'
+import type { GroundPoint } from '../engine/mapTools'
 import type { TerrainLayerName } from '../engine/terrainMaterial'
+import type { RouteStats } from './RoutePanel'
+import type { ViewInfo } from './MapReadout'
 import type { ViewState } from '../lib/viewMachine'
 
 export interface MarsCanvasProps {
@@ -10,6 +13,12 @@ export interface MarsCanvasProps {
   reducedMotion: boolean
   /** What the surface shows: the photo or the elevation colours. */
   layer: TerrainLayerName
+  /** Clicks on the ground add waypoints instead of doing nothing. */
+  waypointMode: boolean
+  waypoints: GroundPoint[]
+  onViewInfo(info: ViewInfo): void
+  onGroundClick(point: GroundPoint): void
+  onRouteStats(stats: RouteStats | null): void
   onPick(id: string): void
   onHover(id: string | null): void
   onFlightEnd(): void
@@ -28,7 +37,7 @@ export function MarsCanvas(props: MarsCanvasProps) {
     latest.current = props
   })
 
-  const { view, hoveredId, reducedMotion, layer } = props
+  const { view, hoveredId, reducedMotion, layer, waypointMode, waypoints } = props
 
   useEffect(() => {
     let scene: MarsScene
@@ -39,6 +48,9 @@ export function MarsCanvas(props: MarsCanvasProps) {
           onPick: (id) => latest.current.onPick(id),
           onHover: (id) => latest.current.onHover(id),
           onFlightEnd: () => latest.current.onFlightEnd(),
+          onViewInfo: (info) => latest.current.onViewInfo(info),
+          onGroundClick: (point) => latest.current.onGroundClick(point),
+          onRouteStats: (stats) => latest.current.onRouteStats(stats),
         },
         { reducedMotion: latest.current.reducedMotion },
       )
@@ -59,6 +71,8 @@ export function MarsCanvas(props: MarsCanvasProps) {
   useEffect(() => sceneRef.current?.setHovered(hoveredId), [hoveredId])
   useEffect(() => sceneRef.current?.setReducedMotion(reducedMotion), [reducedMotion])
   useEffect(() => sceneRef.current?.setLayer(layer), [layer])
+  useEffect(() => sceneRef.current?.setWaypointMode(waypointMode), [waypointMode])
+  useEffect(() => sceneRef.current?.setWaypoints(waypoints), [waypoints])
 
   useEffect(() => {
     const scene = sceneRef.current

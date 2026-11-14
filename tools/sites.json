@@ -211,6 +211,11 @@
         "type": "trek",
         "label": "Viking MDIM 2.1 colour mosaic, greyscale",
         "zoom": 7
+      },
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic, greyscale",
+        "zoom": 6
       }
     ],
     "tint": [
@@ -218,6 +223,11 @@
         "type": "trek",
         "label": "Viking MDIM 2.1 colour mosaic",
         "zoom": 6
+      },
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic",
+        "zoom": 5
       }
     ],
     "attribution": [

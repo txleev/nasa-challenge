@@ -2,7 +2,7 @@
 
 A browser prototype of Mars as a 3D globe. Three named places sit on it (Olympus Mons, Jezero and Gale). Pick one, from a pin on the globe or from the list, and the camera descends from orbit to a surface view with a title card and a short dossier. Escape or the back button returns you to orbit.
 
-The globe shows the real Viking colour map. Each place has one fixed map of real photo and elevation data (see "Real Mars data"). On the surface you can pan, zoom and turn: drag or arrow keys to move, scroll wheel, pinch or `+` / `-` to zoom, right-drag, Shift-drag, a two-finger twist or `Q` / `E` to turn. The map can be shown as a photo or coloured by elevation. If a site's data cannot load, the app falls back to an invented (procedural) surface and logs one console warning.
+The globe shows the real Viking colour map. Each place has one fixed map of real photo and elevation data (see "Real Mars data"). On the surface you can pan, zoom and turn: drag or arrow keys to move, scroll wheel, pinch or `+` / `-` to zoom, right-drag, Shift-drag, a two-finger twist or `Q` / `E` to turn. The map can be shown as a photo or coloured by elevation. A scale bar and the coordinates and real altitude under the cursor sit in the bottom bar. With "Add waypoints" on, clicks drop points and a route is drawn along the relief, with its length over the ground (slopes included), climb and descent. You can pan out across the whole outer ring, not just the sharp site map. If a site's data cannot load, the app falls back to an invented (procedural) surface and logs one console warning.
 
 ## Run it
 
@@ -67,7 +67,8 @@ Finer data exists for Jezero and Gale (HiRISE, 1 m) but covers only part of the 
 - **Outer ring.** Each site also has a coarser map 3 to 4 times wider (`<id>-ring` in `tools/sites.json` and `web/public/sites/`), from the HRSC-MOLA DEM and a CTX mosaic or the Viking mosaic, so relief carries on beyond the site map. It sinks slightly under the site map so the sharper map is always on top. A site without a ring still works.
 - Heights are exaggerated (Jezero 4 times, Gale 3, Olympus Mons 2.5, set per site in `tools/sites.json` and each `meta.json`; the ring follows its site) because real relief is hard to see at this scale. Exaggeration is read at load time, so changing it needs no rebake.
 - The photos carry their own shadows, so lighting on them is deliberately gentle.
-- Panning stops short of the map edge; beyond it the globe imagery shows.
+- Panning stops short of the outer ring's edge; beyond it only the globe imagery is left. Without a ring it stops at the site map.
+- Altitudes are real heights above the Mars datum (not exaggerated). The route line is drawn on top of the terrain, so it stays visible behind hills.
 - Olympus Mons: the pin is at the Gazetteer centre of the edifice, which is about 35 km west and 20 km north of the summit caldera. There is a faint brightness seam in the photo at 225 degrees east where two CTX mosaics meet.
 
 ## Design

@@ -11,6 +11,8 @@ export const REAL_EDGE_FADE = 0.12
 export const RING_EDGE_FADE = 0.2
 /** How far the ring sinks under the middle of the site map, as a fraction of the site map's width. */
 const RING_SINK = 0.01
+/** Over a ring the site map fades over a wider band, so the change of sharpness is gradual. */
+export const SITE_FADE_OVER_RING = 0.2
 const TINT_SIZE = 256
 const ANISOTROPY = 8
 
@@ -101,22 +103,24 @@ export class RealTerrainProvider implements TerrainProvider {
 
     const worldPerMetre = meta.exaggeration / (MARS_RADIUS_KM * 1000)
     const geometry = buildGrid(pack, this.segments, worldPerMetre)
-    const siteHeight = (lat: number, lon: number) => {
-      const metres = pack.heightAtMetres(lat, lon)
-      return metres === null ? null : metres * worldPerMetre
-    }
+    const metresAt = (lat: number, lon: number) => pack.heightAtMetres(lat, lon) ?? ring?.pack.heightAtMetres(lat, lon) ?? null
     const heights = [meta.heightMinM, meta.heightMaxM, ...(ring ? [ring.pack.meta.heightMinM, ring.pack.meta.heightMaxM] : [])]
 
     return {
       geometry,
       centerHeight: (pack.heightAtMetres(region.lat0, region.lon0) ?? 0) * worldPerMetre,
       // Outside the site map the ring answers, so the camera keeps clear of the ground when it looks back from the edge.
-      heightAt: (lat, lon) => siteHeight(lat, lon) ?? ring?.heightAt(lat, lon) ?? null,
+      heightAt: (lat, lon) => {
+        const metres = metresAt(lat, lon)
+        return metres === null ? null : metres * worldPerMetre
+      },
+      metresAt,
+      worldPerMetre,
       metersPerPixel: (loc.regionKm * 1000) / imageSize,
       textures: { image, tint },
-      edgeFade: REAL_EDGE_FADE,
+      edgeFade: ring ? SITE_FADE_OVER_RING : REAL_EDGE_FADE,
       heightRange: { min: Math.min(...heights), max: Math.max(...heights) },
-      ...(ring ? { ring: ring.layer } : {}),
+      ...(ring ? { ring: ring.layer, outer: { latSpanDeg: ring.pack.meta.region.latSpanDeg, edgeFade: RING_EDGE_FADE } } : {}),
     }
   }
 
@@ -124,7 +128,7 @@ export class RealTerrainProvider implements TerrainProvider {
    * The coarser map around the site (`<id>-ring`), or null when there is none. It uses the site map's exaggeration so
    * the two meet, and sinks under the middle of the site map so the sharper map always draws on top.
    */
-  private async ring(loc: Location, site: SitePack): Promise<{ pack: SitePack; layer: TerrainLayer; heightAt: (lat: number, lon: number) => number | null } | null> {
+  private async ring(loc: Location, site: SitePack): Promise<{ pack: SitePack; layer: TerrainLayer } | null> {
     const id = `${loc.id}-ring`
     try {
       const pack = await this.pack(id)
@@ -144,16 +148,12 @@ export class RealTerrainProvider implements TerrainProvider {
         const u = (lon - s.lon0) / s.lonSpanDeg + 0.5
         const v = (lat - s.lat0) / s.latSpanDeg + 0.5
         const edge = Math.min(u, 1 - u, v, 1 - v)
-        return edge <= 0 ? 0 : sinkDepth * Math.min(1, edge / REAL_EDGE_FADE)
+        return edge <= 0 ? 0 : sinkDepth * Math.min(1, edge / SITE_FADE_OVER_RING)
       }
       const geometry = buildGrid(pack, this.ringSegments, worldPerMetre, sink)
       return {
         pack,
         layer: { geometry, textures: { image, tint }, edgeFade: RING_EDGE_FADE },
-        heightAt: (lat, lon) => {
-          const metres = pack.heightAtMetres(lat, lon)
-          return metres === null ? null : metres * worldPerMetre
-        },
       }
     } catch (error) {
       console.info(`No outer ring for ${loc.id}; the globe shows beyond the site map:`, error)

@@ -228,6 +228,53 @@ button:focus-visible {
   outline-offset: -2px;
 }
 
+/* Route: waypoint controls under the layer switch. */
+.route-panel {
+  margin: 0 0 1rem;
+}
+
+.route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.route-actions button {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--dust) 60%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--frost);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.route-actions button[aria-pressed='true'] {
+  border-color: var(--halo);
+  background: var(--halo);
+  color: var(--basalt);
+}
+
+.route-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.route-hint,
+.route-summary {
+  margin: 0.5rem 0 0;
+  color: var(--dust);
+  font-size: 0.85rem;
+}
+
+.route-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  color: var(--frost);
+}
+
 .dossier-tagline {
   margin: 0 0 1rem;
   font-size: 1.15rem;
@@ -438,4 +485,67 @@ button:focus-visible {
     line-height: 1.15;
     text-align: center;
   }
+}
+
+/* Map scale and the ground under the cursor: bottom left in the bar on wide screens. */
+.map-readout {
+  position: absolute;
+  bottom: 0;
+  left: var(--gutter);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  height: var(--bar-height);
+  max-width: calc(50% - 6rem - var(--gutter));
+  color: var(--frost);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.scale-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+}
+
+.scale-bar-line {
+  display: block;
+  height: 0.35rem;
+  border: 2px solid var(--frost);
+  border-top: 0;
+}
+
+.scale-bar figcaption {
+  font-variant-numeric: tabular-nums;
+}
+
+.cursor-readout {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--dust);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  /* On a phone: under the title card, top left. */
+  .map-readout {
+    top: calc(var(--bar-height) + var(--gutter) + 5.25rem);
+    bottom: auto;
+    height: auto;
+    max-width: none;
+  }
+}
+
+/* Dragging the map must not select the text laid over it; the dossier stays selectable. */
+.stage {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dossier {
+  -webkit-user-select: text;
+  user-select: text;
 }

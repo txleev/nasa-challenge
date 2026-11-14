@@ -18,6 +18,11 @@ it('reports the 3D view as unavailable when the scene cannot be created, instead
         hoveredId={null}
         reducedMotion={false}
         layer="photo"
+        waypointMode={false}
+        waypoints={[]}
+        onViewInfo={() => {}}
+        onGroundClick={() => {}}
+        onRouteStats={() => {}}
         onPick={() => {}}
         onHover={() => {}}
         onFlightEnd={() => {}}

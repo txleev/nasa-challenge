@@ -136,3 +136,26 @@ class SitePointTest(unittest.TestCase):
     def test_ring_is_centred_where_its_site_is_including_the_anchor(self):
         sites = {"jezero": {"anchor": {"lat": 18.466, "lon": 77.4295}}, "jezero-ring": {"centreOf": "jezero"}}
         self.assertEqual(site_point("jezero-ring", sites, self.FEATURES), {"lat": 18.466, "lon": 77.4295})
+
+
+class FirstSourceTest(unittest.TestCase):
+    def test_a_trek_source_that_keeps_failing_falls_through_to_the_next(self):
+        from unittest import mock
+
+        from tools import bake_site
+
+        calls = []
+
+        def fake_read_trek(zoom, bounds, size):
+            calls.append(zoom)
+            if zoom == 6:
+                raise RuntimeError("tile row 32, column 113 failed: IncompleteRead")
+            return "image at zoom 5"
+
+        bounds = region_bounds(-5.4, 137.8, 800)
+        sources = [{"type": "trek", "label": "z6", "zoom": 6}, {"type": "trek", "label": "z5", "zoom": 5}]
+        with mock.patch.object(bake_site, "read_trek", fake_read_trek):
+            image, note = bake_site.first_source("tint", sources, bounds, 256, "test")
+        self.assertEqual(image, "image at zoom 5")
+        self.assertEqual(calls, [6, 5])
+        self.assertIn("zoom 5", note)

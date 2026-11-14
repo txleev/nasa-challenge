@@ -1,23 +1,28 @@
 import { capturePointer, releasePointer } from './pointerCapture'
+import { drapePath, pathStats, pickGround, type GroundPoint } from './mapTools'
 import {
+  BufferGeometry,
+  Line,
+  LineBasicMaterial,
   MathUtils,
   Mesh,
+  Points,
+  PointsMaterial,
   PerspectiveCamera,
   Raycaster,
   Scene,
   Vector2,
   Vector3,
   WebGLRenderer,
-  type BufferGeometry,
   type Material,
   type Object3D,
   type ShaderMaterial,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { LOCATIONS, type Location } from '../data/locations'
-import { surfaceFrame } from '../lib/geo'
+import { latLonToVector3, surfaceFrame } from '../lib/geo'
 import { flightBlend, type Blend } from './blend'
-import { MARS_RADIUS } from './constants'
+import { MARS_RADIUS, MARS_RADIUS_KM } from './constants'
 import {
   createFlight,
   DEFAULT_ORBIT_POSE,
@@ -58,6 +63,10 @@ const KEY_ZOOM_OUT = 1.25
 /** Keyboard spin step (Q and E), and spin per pixel of a right-button or Shift drag. */
 const KEY_TURN_RAD = Math.PI / 12
 const SPIN_PER_PX = 0.006
+/** Route drawing: samples per site-map width, height lift as a fraction of that width, and colour (the halo blue). */
+const ROUTE_SAMPLES_PER_SPAN = 600
+const ROUTE_LIFT = 0.0008
+const ROUTE_COLOUR = 0x8fd3ff
 const WHEEL_ZOOM_PER_DELTA = 0.0015
 /** How quickly the camera follows the ground height under the view centre, per second. */
 const GROUND_FOLLOW_PER_SECOND = 10
@@ -66,6 +75,12 @@ export interface SceneEvents {
   onPick(id: string): void
   onHover(id: string | null): void
   onFlightEnd(): void
+  /** On the surface: the map scale at the view centre and the ground under the cursor, when either changes. */
+  onViewInfo(info: { metresPerPixel: number; cursor: GroundPoint | null }): void
+  /** A click on the ground while adding waypoints. */
+  onGroundClick(point: GroundPoint): void
+  /** Length, climb and descent of the drawn route (null with fewer than two waypoints). */
+  onRouteStats(stats: { metres: number; ascent: number; descent: number } | null): void
 }
 
 type Mode = 'orbit' | 'flying' | 'surface'
@@ -149,6 +164,12 @@ export class MarsScene {
   /** A one-pointer drag pans, or spins when it started with the right button or Shift held. */
   private dragSpins = false
   private layer: TerrainLayerName = 'photo'
+  private waypointMode = false
+  private waypoints: GroundPoint[] = []
+  private route: { line: Line<BufferGeometry, LineBasicMaterial>; dots: Points<BufferGeometry, PointsMaterial> } | null = null
+  /** Last pointer position over the canvas (client pixels) and the view info last sent, to send only changes. */
+  private hoverPoint: { x: number; y: number } | null = null
+  private sentInfo = ''
   private clip = { near: 0.01, far: 200 }
 
   constructor(
@@ -357,6 +378,51 @@ export class MarsScene {
     disposeTerrain(patch.terrain)
   }
 
+  setWaypointMode(on: boolean): void {
+    this.waypointMode = on
+    this.canvas.style.cursor = on ? 'crosshair' : ''
+  }
+
+  /** Draws the route through the waypoints, draped on the relief, and reports its length. */
+  setWaypoints(points: GroundPoint[]): void {
+    this.waypoints = points
+    this.rebuildRoute()
+  }
+
+  private rebuildRoute(): void {
+    if (this.route) {
+      this.scene.remove(this.route.line, this.route.dots)
+      this.route.line.geometry.dispose()
+      this.route.line.material.dispose()
+      this.route.dots.geometry.dispose()
+      this.route.dots.material.dispose()
+      this.route = null
+    }
+    const patch = this.patch
+    const terrain = patch?.terrain
+    if (!patch || !terrain?.metresAt || !terrain.worldPerMetre || this.waypoints.length === 0) {
+      this.events.onRouteStats(null)
+      return
+    }
+    const metresAt = terrain.metresAt
+    const worldPerMetre = terrain.worldPerMetre
+    const path = drapePath(this.waypoints, metresAt, patch.loc.spanDeg / ROUTE_SAMPLES_PER_SPAN)
+    // Lifted a little so the line is not buried in the ground it follows; the ring sinks under the site map, but the
+    // site map is what is drawn there, so its heights are the right ones.
+    const lift = (patch.loc.spanDeg * Math.PI) / 180 * ROUTE_LIFT
+    const toWorld = (p: GroundPoint) => latLonToVector3(p.lat, p.lon, MARS_RADIUS + p.metres * worldPerMetre + lift)
+    const line = new Line(new BufferGeometry().setFromPoints(path.map(toWorld)), new LineBasicMaterial({ color: ROUTE_COLOUR, transparent: true, depthTest: false }))
+    const dots = new Points(
+      new BufferGeometry().setFromPoints(this.waypoints.map(toWorld)),
+      new PointsMaterial({ color: ROUTE_COLOUR, size: 9, sizeAttenuation: false, transparent: true, depthTest: false }),
+    )
+    line.renderOrder = dots.renderOrder = 4
+    line.frustumCulled = dots.frustumCulled = false
+    this.scene.add(line, dots)
+    this.route = { line, dots }
+    this.events.onRouteStats(this.waypoints.length > 1 ? pathStats(path) : null)
+  }
+
   /** Shows the photo or the elevation colours on the surface (site map and ring). */
   setLayer(layer: TerrainLayerName): void {
     this.layer = layer
@@ -376,6 +442,8 @@ export class MarsScene {
   }
 
   private removePatch(): void {
+    this.waypoints = []
+    this.rebuildRoute()
     if (this.patch) this.disposePatch(this.patch)
     this.patch = null
     this.patchOpacity = 0
@@ -504,6 +572,37 @@ export class MarsScene {
     this.applyPose(pose)
   }
 
+  /** Ground metres per screen pixel at the view centre. */
+  private metresPerPixel(): number {
+    const distance = this.camera.position.distanceTo(this.controls.target)
+    const worldPerPixel = (2 * distance * Math.tan(((this.camera.fov / 2) * Math.PI) / 180)) / (this.canvas.clientHeight * this.camera.zoom)
+    return worldPerPixel * MARS_RADIUS_KM * 1000
+  }
+
+  /** The ground under client pixel (x, y), with its real height; null over the sky, off the map or on an invented surface. */
+  private groundAt(clientX: number, clientY: number): GroundPoint | null {
+    const terrain = this.patch?.terrain
+    if (!terrain?.metresAt) return null
+    const rect = this.canvas.getBoundingClientRect()
+    const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    this.camera.updateMatrixWorld()
+    this.raycaster.setFromCamera(ndc, this.camera)
+    const hit = pickGround(this.raycaster.ray.origin, this.raycaster.ray.direction, terrain.heightAt)
+    if (!hit) return null
+    const metres = terrain.metresAt(hit.lat, hit.lon)
+    return metres === null ? null : { ...hit, metres }
+  }
+
+  /** Sends the scale and the ground under the cursor when they change (rounded, so a still view sends nothing). */
+  private reportViewInfo(): void {
+    const metresPerPixel = this.metresPerPixel()
+    const cursor = this.hoverPoint ? this.groundAt(this.hoverPoint.x, this.hoverPoint.y) : null
+    const key = `${metresPerPixel.toPrecision(3)}|${cursor ? `${cursor.lat.toFixed(4)},${cursor.lon.toFixed(4)},${Math.round(cursor.metres)}` : '-'}`
+    if (key === this.sentInfo) return
+    this.sentInfo = key
+    this.events.onViewInfo({ metresPerPixel, cursor })
+  }
+
   /** Near and far planes follow the distance to the target, so the ground stays unclipped from a few kilometres up. */
   private updateClipPlanes(): void {
     const { near, far } = clipPlanes(this.camera.position.distanceTo(this.controls.target))
@@ -561,6 +660,7 @@ export class MarsScene {
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    this.hoverPoint = event.pointerType === 'mouse' || event.pointerType === 'pen' ? { x: event.clientX, y: event.clientY } : null
     const previous = this.pointers.get(event.pointerId)
     if (previous && this.navigating) {
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -628,6 +728,11 @@ export class MarsScene {
     const down = this.pointerDown
     this.pointerDown = null
     if (!down || !isClick(down, { x: event.clientX, y: event.clientY })) return
+    if (this.navigating && this.waypointMode) {
+      const point = this.groundAt(event.clientX, event.clientY)
+      if (point) this.events.onGroundClick(point)
+      return
+    }
     const id = this.pickAt(event.clientX, event.clientY)
     if (id) this.events.onPick(id)
   }
@@ -638,6 +743,7 @@ export class MarsScene {
   }
 
   private readonly onPointerLeave = (): void => {
+    this.hoverPoint = null
     this.pointerDown = null
     this.setHover(null)
   }
@@ -667,6 +773,7 @@ export class MarsScene {
       this.stepFlight(now)
     } else if (this.navigating) {
       this.stepSurface(dt)
+      this.reportViewInfo()
     } else if (this.mode === 'orbit') {
       if (!this.reducedMotion && !this.controls.autoRotate && this.idleResumeAt > 0 && now > this.idleResumeAt) {
         this.controls.autoRotate = true

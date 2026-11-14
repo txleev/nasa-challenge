@@ -221,3 +221,32 @@ describe('outer ring', () => {
     expect(patch.heightRange!.max).toBeGreaterThanOrEqual(Math.max(...all))
   })
 })
+
+describe('site map over a ring', () => {
+  const ring = packFor(JEZERO, {
+    id: 'jezero-ring',
+    region: { lat0: JEZERO.lat, lon0: JEZERO.lon, latSpanDeg: JEZERO.spanDeg * 4, lonSpanDeg: lonSpan * 4 },
+  })
+  const p = () =>
+    new RealTerrainProvider({ segments: 8, ringSegments: 8, load: async (id) => (id === 'jezero-ring' ? ring : packFor()), loadTexture })
+
+  it('fades wider into the ring and tells navigation how far the ring reaches', async () => {
+    const patch = await p().getPatch(JEZERO)
+    expect(patch.edgeFade).toBeCloseTo(0.2, 9)
+    expect(patch.outer).toEqual({ latSpanDeg: JEZERO.spanDeg * 4, edgeFade: 0.2 })
+  })
+
+  it('gives real heights in metres from the site map, then the ring', async () => {
+    const patch = await p().getPatch(JEZERO)
+    expect(patch.metresAt!(JEZERO.lat, JEZERO.lon)).toBeCloseTo(packFor().heightAtMetres(JEZERO.lat, JEZERO.lon)!, 6)
+    const far = JEZERO.lat + JEZERO.spanDeg * 1.5
+    expect(patch.metresAt!(far, JEZERO.lon)).toBeCloseTo(ring.heightAtMetres(far, JEZERO.lon)!, 6)
+    expect(patch.worldPerMetre).toBeCloseTo(EXAGGERATION / (MARS_RADIUS_KM * 1000), 15)
+  })
+
+  it('keeps the narrower fade and no outer reach without a ring', async () => {
+    const patch = await provider().getPatch(JEZERO)
+    expect(patch.edgeFade).toBe(0.12)
+    expect(patch.outer).toBeUndefined()
+  })
+})

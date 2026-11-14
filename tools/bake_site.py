@@ -274,7 +274,7 @@ def first_source(kind: str, sources: list[dict], bounds: dict, size: int, name: 
             note = f", {missing:.1%} no data filled" if missing > 0 else ""
             names = " + ".join(u.rsplit("/", 1)[-1] for u in urls)
             return grid, f"{src['label']} ({names}, {native_m:.0f} m/px native, baked at {baked:.1f} m/px{note})"
-        except (ValueError, OSError) as error:
+        except (ValueError, OSError, RuntimeError) as error:  # RuntimeError: a Trek tile that keeps failing
             problems.append(f"{src['label']}: {error}")
             print(f"  {kind}: skipping {src['label']}: {error}", file=sys.stderr)
     raise RuntimeError(f"no {kind} source covers the region: " + "; ".join(problems))

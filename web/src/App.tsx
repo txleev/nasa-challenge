@@ -4,6 +4,8 @@ import { Dossier } from './components/Dossier'
 import { Fallback } from './components/Fallback'
 import { LayerSwitch } from './components/LayerSwitch'
 import { Letterbox } from './components/Letterbox'
+import { MapReadout, type ViewInfo } from './components/MapReadout'
+import { RoutePanel, type RouteStats } from './components/RoutePanel'
 import { MarsCanvas } from './components/MarsCanvas'
 import { PlaceList } from './components/PlaceList'
 import { TitleCard } from './components/TitleCard'
@@ -11,6 +13,7 @@ import { CREDITS } from './data/credits'
 import { getLocation, LOCATIONS } from './data/locations'
 import { STRINGS } from './data/strings'
 import { useReducedMotion } from './hooks/useReducedMotion'
+import type { GroundPoint } from './engine/mapTools'
 import type { TerrainLayerName } from './engine/terrainMaterial'
 import { hasWebGL } from './lib/webgl'
 import { INITIAL_VIEW, viewReducer } from './lib/viewMachine'
@@ -20,16 +23,38 @@ export default function App() {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [webgl, setWebgl] = useState(hasWebGL)
   const [layer, setLayer] = useState<TerrainLayerName>('photo')
+  const [viewInfo, setViewInfo] = useState<ViewInfo | null>(null)
+  const [waypointMode, setWaypointMode] = useState(false)
+  const [waypoints, setWaypoints] = useState<GroundPoint[]>([])
+  const [routeStats, setRouteStats] = useState<RouteStats | null>(null)
   const reducedMotion = useReducedMotion()
   const backRef = useRef<HTMLButtonElement>(null)
 
+  /** Waypoints, the cursor readout and the scale belong to one visit to one place. */
+  const resetSurfaceTools = () => {
+    setWaypointMode(false)
+    setWaypoints([])
+    setRouteStats(null)
+    setViewInfo(null)
+  }
+
   const select = (id: string) => {
-    if (getLocation(id)) dispatch({ type: 'select', id })
+    if (!getLocation(id)) return
+    resetSurfaceTools()
+    dispatch({ type: 'select', id })
+  }
+
+  const back = () => {
+    resetSurfaceTools()
+    dispatch({ type: 'back' })
   }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dispatch({ type: 'back' })
+      if (event.key === 'Escape') {
+        resetSurfaceTools()
+        dispatch({ type: 'back' })
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -58,6 +83,11 @@ export default function App() {
           hoveredId={hoveredId}
           reducedMotion={reducedMotion}
           layer={layer}
+          waypointMode={waypointMode && view.phase === 'surface'}
+          waypoints={waypoints}
+          onViewInfo={setViewInfo}
+          onGroundClick={(point) => setWaypoints((list) => [...list, point])}
+          onRouteStats={setRouteStats}
           onPick={select}
           onHover={setHoveredId}
           onFlightEnd={() => dispatch({ type: 'flightDone' })}
@@ -86,11 +116,26 @@ export default function App() {
       {webgl && view.phase === 'surface' && <p className="surface-hint">{STRINGS.surfaceHint}</p>}
       {webgl && location && <TitleCard key={location.id} location={location} />}
       {location && view.phase === 'surface' && (
-        <Dossier location={location}>{webgl && <LayerSwitch value={layer} onChange={setLayer} />}</Dossier>
+        <Dossier location={location}>
+          {webgl && (
+            <>
+              <LayerSwitch value={layer} onChange={setLayer} />
+              <RoutePanel
+                adding={waypointMode}
+                count={waypoints.length}
+                stats={routeStats}
+                onToggle={() => setWaypointMode((on) => !on)}
+                onUndo={() => setWaypoints((list) => list.slice(0, -1))}
+                onClear={() => setWaypoints([])}
+              />
+            </>
+          )}
+        </Dossier>
       )}
       {webgl && creditLine && <Credits lines={[creditLine]} surface={view.phase === 'surface'} />}
+      {webgl && view.phase === 'surface' && viewInfo && <MapReadout info={viewInfo} />}
       {showBack && (
-        <button ref={backRef} type="button" className="back" onClick={() => dispatch({ type: 'back' })}>
+        <button ref={backRef} type="button" className="back" onClick={back}>
           {STRINGS.back}
         </button>
       )}

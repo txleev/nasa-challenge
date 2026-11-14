@@ -268,3 +268,12 @@ describe('ground under the camera', () => {
     expect(poseForNav(s, 0, () => -0.01).position.distanceTo(poseForNav(s, 0).position)).toBeLessThan(1e-12)
   })
 })
+
+describe('panning over the outer ring', () => {
+  it('lets the view centre roam the whole ring, short of its faded edge', () => {
+    const ringSpan = JEZERO.spanDeg * 4
+    const l = navLimits(JEZERO, { metersPerPixel: 7.3, edgeFade: 0.2, outer: { latSpanDeg: ringSpan, edgeFade: 0.2 } })
+    expect(l.halfLatDeg).toBeCloseTo((0.5 - 0.2 - 0.03) * ringSpan, 9)
+    expect(l.halfLatDeg).toBeGreaterThan(JEZERO.spanDeg)
+  })
+})

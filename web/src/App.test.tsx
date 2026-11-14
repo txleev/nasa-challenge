@@ -6,9 +6,22 @@ import { formatCoords } from './lib/geo'
 import { hasWebGL } from './lib/webgl'
 
 vi.mock('./components/MarsCanvas', () => ({
-  MarsCanvas: (props: { onFlightEnd: () => void; onUnavailable: () => void; layer: string }) => (
+  MarsCanvas: (props: {
+    onFlightEnd: () => void
+    onUnavailable: () => void
+    layer: string
+    waypointMode: boolean
+    waypoints: unknown[]
+    onViewInfo: (info: unknown) => void
+    onGroundClick: (point: unknown) => void
+    onRouteStats: (stats: unknown) => void
+  }) => (
     <>
       <output aria-label="scene layer">{props.layer}</output>
+      <output aria-label="scene waypoints">{`${props.waypointMode ? 'adding' : 'idle'} ${props.waypoints.length}`}</output>
+      <button onClick={() => props.onViewInfo({ metresPerPixel: 10, cursor: { lat: 18.47, lon: 77.43, metres: -2604.4 } })}>report view</button>
+      <button onClick={() => props.onGroundClick({ lat: 18.4, lon: 77.4, metres: -2500 })}>ground click</button>
+      <button onClick={() => props.onRouteStats({ metres: 12_345, ascent: 300, descent: 200 })}>route stats</button>
       <button onClick={props.onFlightEnd}>finish flight</button>
       <button onClick={props.onUnavailable}>scene failed</button>
     </>
@@ -154,4 +167,46 @@ it('offers no layers without WebGL, since there is no map to colour', async () =
   render(<App />)
   await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
   expect(screen.queryByRole('group', { name: 'Map layer' })).not.toBeInTheDocument()
+})
+
+
+it('shows a scale bar and the coordinates and altitude under the cursor on the surface', async () => {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  await userEvent.click(screen.getByRole('button', { name: 'report view' }))
+  expect(screen.getByText('1 km')).toBeInTheDocument()
+  const cursor = screen.getByLabelText('Under the cursor')
+  expect(cursor).toHaveTextContent('18.47° N, 77.43° E')
+  expect(cursor).toHaveTextContent('−2,604 m')
+  await userEvent.click(back()!)
+  expect(screen.queryByText('1 km')).not.toBeInTheDocument()
+})
+
+it('adds waypoints by clicking the ground, shows the route, and undoes or clears it', async () => {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  const scene = () => screen.getByLabelText('scene waypoints')
+  const add = screen.getByRole('button', { name: 'Add waypoints' })
+  expect(add).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(add)
+  expect(add).toHaveAttribute('aria-pressed', 'true')
+  expect(scene()).toHaveTextContent('adding 0')
+  await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
+  await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
+  expect(scene()).toHaveTextContent('adding 2')
+  await userEvent.click(screen.getByRole('button', { name: 'route stats' }))
+  const route = screen.getByRole('region', { name: 'Route' })
+  expect(route).toHaveTextContent('2 waypoints')
+  expect(route).toHaveTextContent('12.3 km')
+  expect(route).toHaveTextContent('↑ 300 m')
+  expect(route).toHaveTextContent('↓ 200 m')
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(scene()).toHaveTextContent('adding 1')
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(scene()).toHaveTextContent('adding 0')
+  await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
+  await userEvent.click(back()!)
+  expect(scene()).toHaveTextContent('idle 0')
 })

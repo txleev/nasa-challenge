@@ -53,6 +53,8 @@ export interface NavTerrain {
   metersPerPixel: number | null
   /** Fraction of the patch width faded out at each edge. */
   edgeFade: number
+  /** A wider surface around the patch (the outer ring): panning may roam it instead of stopping at the patch. */
+  outer?: { latSpanDeg: number; edgeFade: number }
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -70,7 +72,9 @@ export function zoomFloorAltitude(metersPerPixel: number): number {
 
 export function navLimits(loc: Location, terrain: NavTerrain): NavLimits {
   const start = initialNav(loc).altitude
-  const halfLatDeg = (0.5 - terrain.edgeFade - EDGE_MARGIN) * loc.spanDeg
+  const halfLatDeg = terrain.outer
+    ? (0.5 - terrain.outer.edgeFade - EDGE_MARGIN) * terrain.outer.latSpanDeg
+    : (0.5 - terrain.edgeFade - EDGE_MARGIN) * loc.spanDeg
   const floor =
     terrain.metersPerPixel === null ? start * PROCEDURAL_ZOOM_IN : zoomFloorAltitude(terrain.metersPerPixel) / ZOOM_PAST_PIXEL
   return {

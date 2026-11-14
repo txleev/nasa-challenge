@@ -89,6 +89,12 @@ export interface TerrainPatch {
   heightRange?: { min: number; max: number }
   /** The coarser surface around the patch, when one was baked. */
   ring?: TerrainLayer
+  /** How far the ring reaches, for navigation (absent without a ring). */
+  outer?: { latSpanDeg: number; edgeFade: number }
+  /** Real ground height in metres (no exaggeration) from the patch, then the ring; null off both or when invented. */
+  metresAt?(latDeg: number, lonDeg: number): number | null
+  /** World units per metre of real height as drawn (exaggeration included). */
+  worldPerMetre?: number
 }
 
 /** Edge fade of the procedural patch, matching its shader. */
