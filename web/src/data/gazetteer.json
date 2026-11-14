@@ -1,0 +1,27 @@
+{
+  "source": "https://planetarynames.wr.usgs.gov/shp/MARS_nomenclature_center_pts.kmz",
+  "fetchedOn": "2026-11-14",
+  "features": {
+    "olympus-mons": {
+      "name": "Olympus Mons",
+      "featureId": 4453,
+      "lat": 18.6528,
+      "lon": -133.8025,
+      "lonEast360": 226.1975
+    },
+    "jezero": {
+      "name": "Jezero",
+      "featureId": 14300,
+      "lat": 18.4082,
+      "lon": 77.6873,
+      "lonEast360": 77.6873
+    },
+    "gale": {
+      "name": "Gale",
+      "featureId": 2071,
+      "lat": -5.3672,
+      "lon": 137.811,
+      "lonEast360": 137.811
+    }
+  }
+}

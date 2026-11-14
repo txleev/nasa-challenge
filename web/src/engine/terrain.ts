@@ -37,17 +37,11 @@ function fbm(x: number, y: number, seed: number): number {
 }
 
 const NOISE_AMPLITUDE = 0.07
-const KIND_SEED: Record<FeatureKind, number> = { volcano: 1, canyon: 2, crater: 3, basin: 4 }
+const KIND_SEED: Record<FeatureKind, number> = { volcano: 1, crater: 3 }
 
 const profiles: Record<FeatureKind, (x: number, y: number, r: number) => number> = {
   // Broad cone with a small caldera dip at the summit.
   volcano: (_x, _y, r) => Math.pow(1 - clamp01(r / 0.8), 1.4) - 0.25 * Math.exp(-((r / 0.1) ** 2)),
-  // Meandering trough along the x axis on a slightly raised plateau.
-  canyon: (x, y) => {
-    const centre = 0.12 * Math.sin(2.2 * x + 0.6)
-    const width = 0.14 + 0.05 * Math.cos(3 * x)
-    return 0.1 - Math.exp(-(((y - centre) / width) ** 2))
-  },
   // Bowl with a raised rim and a central peak.
   crater: (_x, _y, r) => {
     const bowl = r < 0.5 ? -Math.pow(1 - (r / 0.5) ** 2, 1.5) : 0
@@ -55,8 +49,6 @@ const profiles: Record<FeatureKind, (x: number, y: number, r: number) => number>
     const peak = 0.35 * Math.exp(-((r / 0.1) ** 2))
     return bowl + rim + peak
   },
-  // Wide shallow depression.
-  basin: (_x, _y, r) => -Math.pow(1 - clamp01((r / 0.9) ** 2), 2),
 }
 
 /**

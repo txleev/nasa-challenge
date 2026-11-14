@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { formatCoords, latLonToVector3, surfaceFrame } from './geo'
+import { formatCoords, kmToDeg, latLonToVector3, surfaceFrame } from './geo'
 
 it('maps lat/lon to axes', () => {
   expect(latLonToVector3(0, 0, 1)).toBeCloseToVec(new Vector3(1, 0, 0))
@@ -20,4 +20,9 @@ it('surfaceFrame is orthonormal with east x north = up', () => {
 it('formats coordinates', () => {
   expect(formatCoords(18.65, -133.8)).toBe('18.65° N, 133.80° W')
   expect(formatCoords(-14, -59)).toBe('14.00° S, 59.00° W')
+})
+
+it('converts kilometres on the surface to degrees of arc', () => {
+  expect(kmToDeg(59.158)).toBeCloseTo(1, 3)
+  expect(kmToDeg(0)).toBe(0)
 })

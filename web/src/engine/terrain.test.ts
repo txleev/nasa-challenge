@@ -4,7 +4,7 @@ import { latLonToVector3 } from '../lib/geo'
 import { MARS_RADIUS } from './constants'
 import { heightField, ProceduralTerrainProvider } from './terrain'
 
-const KINDS = ['volcano', 'canyon', 'crater', 'basin'] as const
+const KINDS = ['volcano', 'crater'] as const
 const JEZERO = getLocation('jezero')!
 
 it.each(KINDS)('%s height is zero on the border, finite inside, and deterministic', (kind) => {
@@ -24,8 +24,6 @@ it('has the shape of each feature', () => {
   expect(heightField('volcano')(0, 0)).toBeGreaterThan(0)
   expect(heightField('crater')(0, 0)).toBeLessThan(-0.3)
   expect(heightField('crater')(0.5, 0)).toBeGreaterThan(0)
-  expect(heightField('canyon')(0, 0)).toBeLessThan(-0.3)
-  expect(heightField('basin')(0, 0)).toBeLessThan(-0.3)
 })
 
 it('builds a curvature-correct patch that meets the globe seamlessly', async () => {

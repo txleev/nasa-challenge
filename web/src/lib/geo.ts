@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { MARS_RADIUS_KM } from '../engine/constants'
 
 const DEG = Math.PI / 180
 
@@ -27,4 +28,9 @@ export function formatCoords(latDeg: number, lonDeg: number): string {
   const ns = latDeg >= 0 ? 'N' : 'S'
   const ew = lonDeg >= 0 ? 'E' : 'W'
   return `${Math.abs(latDeg).toFixed(2)}° ${ns}, ${Math.abs(lonDeg).toFixed(2)}° ${ew}`
+}
+
+/** Degrees of arc along the surface that span `km` kilometres. */
+export function kmToDeg(km: number): number {
+  return km / ((2 * Math.PI * MARS_RADIUS_KM) / 360)
 }

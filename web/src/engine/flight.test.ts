@@ -105,11 +105,11 @@ it('isClick tells a click from a drag', () => {
 })
 
 it('lifts a flight between two near-surface poses so it swoops instead of skimming the bare globe', () => {
-  // Jezero to Gale is about 60 degrees of arc; both ends sit a few percent above the surface by construction,
-  // so the check is on the middle of the flight.
+  // Jezero to Gale is about 60 degrees of arc. Both ends sit close to the surface by construction (Jezero's
+  // 32 km map puts the camera under 1% above it), and the easing is slow there, so the check is on the middle.
   const f = createFlight(surfacePose(JEZERO, 0), surfacePose(GALE, 0), 2.2)
   expect(sampleFlight(f, 1.1).pose.position.length()).toBeGreaterThanOrEqual(1.3)
-  for (let i = 0; i <= 20; i++) {
+  for (let i = 4; i <= 16; i++) {
     expect(sampleFlight(f, (2.2 * i) / 20).pose.position.length()).toBeGreaterThan(MARS_RADIUS * 1.02)
   }
 })

@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { getLocation } from './data/locations'
+import { formatCoords } from './lib/geo'
 import { hasWebGL } from './lib/webgl'
 
 vi.mock('./components/MarsCanvas', () => ({
@@ -18,6 +20,7 @@ beforeEach(() => vi.mocked(hasWebGL).mockReturnValue(true))
 const list = () => screen.queryByRole('navigation', { name: 'Places on Mars' })
 const back = () => screen.queryByRole('button', { name: 'Back to orbit' })
 const dossier = () => screen.queryByRole('complementary')
+const jezero = getLocation('jezero')!
 
 it('descends, shows the dossier, and returns', async () => {
   render(<App />)
@@ -32,8 +35,8 @@ it('descends, shows the dossier, and returns', async () => {
 
   await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
   expect(dossier()).toHaveAccessibleName(/jezero crater/i)
-  expect(screen.getByText('About 45 km')).toBeInTheDocument()
-  expect(screen.getByText('18.40° N, 77.50° E')).toBeInTheDocument()
+  expect(screen.getByText('About 48 km')).toBeInTheDocument()
+  expect(screen.getByText(formatCoords(jezero.lat, jezero.lon))).toBeInTheDocument()
 
   await userEvent.keyboard('{Escape}')
   expect(list()).toBeInTheDocument()
@@ -65,8 +68,8 @@ it('without WebGL shows the alert, and the list and dossier still work', async (
     '3D view unavailable. Your browser could not start WebGL, so places are shown as a list.',
   )
   expect(screen.queryByRole('button', { name: 'finish flight' })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: /hellas planitia/i }))
-  expect(dossier()).toHaveAccessibleName(/hellas planitia/i)
+  await userEvent.click(screen.getByRole('button', { name: /olympus mons/i }))
+  expect(dossier()).toHaveAccessibleName(/olympus mons/i)
   await userEvent.click(back()!)
   expect(list()).toBeInTheDocument()
   expect(dossier()).not.toBeInTheDocument()
