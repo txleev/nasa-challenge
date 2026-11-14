@@ -11,6 +11,7 @@ import {
 import { latLonToVector3 } from '../lib/geo'
 import type { ImageryProvider } from './imagery'
 import type { SunUniform } from './planet'
+import { createReliefUniforms, RELIEF_GLSL, type ReliefUniforms } from './relief'
 import { displayColor, PALETTE } from './shaders'
 import { tileBounds, visibleTiles, zoomForDistance, type TileGrid, type TileId } from './tiles'
 
@@ -67,15 +68,16 @@ export function tileGeometry(grid: TileGrid, id: TileId, segments: number): Buff
 }
 
 const vertex = /* glsl */ `
+${RELIEF_GLSL}
 varying vec2 vUv;
-varying vec3 vWorldNormal;
+varying vec3 vDir;
 varying vec3 vViewNormal;
 void main() {
   vUv = uv;
   vec3 n = normalize(position); // on a sphere the normal is the position
-  vWorldNormal = normalize(mat3(modelMatrix) * n);
+  vDir = n;
   vViewNormal = normalize(normalMatrix * n);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(n * (1.0 + reliefHeight(n)), 1.0);
 }
 `
 
@@ -87,11 +89,13 @@ uniform vec3 uHalo;
 uniform float uOpacity;
 uniform float uStrength;
 varying vec2 vUv;
-varying vec3 vWorldNormal;
+varying vec3 vDir;
 varying vec3 vViewNormal;
+${RELIEF_GLSL}
 void main() {
   vec3 albedo = texture2D(uMap, vec2(vUv.x, 1.0 - vUv.y)).rgb; // the image is not flipped on upload
-  float ndl = dot(normalize(vWorldNormal), uSun);
+  // Tiles are only scaled, never rotated, so the object direction is the world direction.
+  float ndl = dot(reliefNormal(normalize(vDir)), uSun);
   float diffuse = smoothstep(-0.12, 0.85, ndl);
   vec3 ambient = vec3(0.045, 0.07, 0.1);
   vec3 color = albedo * (ambient + diffuse * vec3(1.05, 1.0, 0.94));
@@ -134,15 +138,17 @@ export class TiledGlobe {
   private readonly load: TileTextureLoader
   private readonly provider: ImageryProvider
   private readonly sun: SunUniform
+  private readonly relief: ReliefUniforms
 
   constructor(
     provider: ImageryProvider,
     sun: SunUniform,
     load?: TileTextureLoader,
-    opts: { maxConcurrent?: number; maxTiles?: number; maxTextureSize?: number } = {},
+    opts: { maxConcurrent?: number; maxTiles?: number; maxTextureSize?: number; relief?: ReliefUniforms } = {},
   ) {
     this.provider = provider
     this.sun = sun
+    this.relief = opts.relief ?? createReliefUniforms()
     this.load = load ?? imageTextureLoader(opts.maxTextureSize ?? 4096)
     this.maxConcurrent = Math.max(1, opts.maxConcurrent ?? 6)
     this.maxTiles = Math.max(1, opts.maxTiles ?? 128)
@@ -246,7 +252,8 @@ export class TiledGlobe {
 
   private createMesh(id: TileId, texture: Texture): TileMesh {
     const backdrop = id.z === 0
-    const segments = Math.max(8, Math.min(96, Math.ceil(360 / 2 ** id.z / this.provider.columns(0) / 3)))
+    // About a degree a facet, so the raised relief has the same outline on every zoom level.
+    const segments = Math.max(16, Math.min(192, Math.ceil(360 / 2 ** id.z / this.provider.columns(0))))
     const material = new ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: fragment,
@@ -261,6 +268,7 @@ export class TiledGlobe {
         uHalo: { value: displayColor(PALETTE.halo) },
         uOpacity: { value: 0 },
         uStrength: this.strength,
+        ...this.relief,
       },
     })
     const mesh = new Mesh(tileGeometry(this.provider, id, segments), material)

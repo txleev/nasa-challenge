@@ -15,8 +15,11 @@ import { PALETTE } from './shaders'
 
 /** Pin size on screen, as a fraction of the camera's distance from the planet's centre. */
 const SCREEN_SIZE = 0.02
+/** Pins float this far above the ground (world units). */
+const PIN_LIFT = 0.004
 
 interface Pin {
+  loc: Location
   group: Group
   ring: Mesh<RingGeometry, MeshBasicMaterial>
 }
@@ -27,6 +30,8 @@ export interface PinSet {
   hitMeshes: Mesh[]
   update(cameraDistance: number, hoveredId: string | null, factor: number): void
   positionOf(id: string): Vector3 | undefined
+  /** Raises each pin onto the ground: `heightAt` gives the height above the sphere in world units. */
+  setGround(heightAt: (lat: number, lon: number) => number): void
 }
 
 export function createPins(locations: readonly Location[]): PinSet {
@@ -37,7 +42,7 @@ export function createPins(locations: readonly Location[]): PinSet {
 
   for (const loc of locations) {
     const group = new Group()
-    group.position.copy(latLonToVector3(loc.lat, loc.lon, MARS_RADIUS + 0.004))
+    group.position.copy(latLonToVector3(loc.lat, loc.lon, MARS_RADIUS + PIN_LIFT))
     group.lookAt(group.position.clone().multiplyScalar(2)) // +Z points away from the planet
 
     const material = (color: number, opacity: number, offset: number) =>
@@ -61,7 +66,7 @@ export function createPins(locations: readonly Location[]): PinSet {
 
     group.add(shade, ring, dot, hit)
     root.add(group)
-    pins.set(loc.id, { group, ring })
+    pins.set(loc.id, { loc, group, ring })
     hitMeshes.push(hit)
   }
 
@@ -78,5 +83,10 @@ export function createPins(locations: readonly Location[]): PinSet {
       }
     },
     positionOf: (id) => pins.get(id)?.group.position,
+    setGround(heightAt) {
+      for (const { loc, group } of pins.values()) {
+        group.position.copy(latLonToVector3(loc.lat, loc.lon, MARS_RADIUS + heightAt(loc.lat, loc.lon) + PIN_LIFT))
+      }
+    },
   }
 }
