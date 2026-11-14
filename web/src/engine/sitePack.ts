@@ -85,28 +85,34 @@ const isGzip = (bytes: Uint8Array) => bytes.length > 2 && bytes[0] === 0x1f && b
  * before this code sees it, so bytes without the gzip header are taken as already inflated.
  */
 export async function decodeHeights(gz: Uint8Array, size: number, encoding?: 'delta'): Promise<Uint16Array> {
+  return decodeGrid(gz, size, size, encoding)
+}
+
+/** Same as `decodeHeights` for a `width` x `height` grid (rows of `width` values). */
+export async function decodeGrid(gz: Uint8Array, width: number, height: number, encoding?: 'delta'): Promise<Uint16Array> {
+  const bytes = width * height * 2
   let raw = gz
   if (isGzip(gz)) {
     try {
       raw = await gunzip(gz)
     } catch (error) {
       // An inflated grid can start with the same two bytes by chance; if its length fits, it is one.
-      if (gz.byteLength !== size * size * 2) {
+      if (gz.byteLength !== bytes) {
         throw new SitePackError(`height.bin.gz is not valid gzip: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
   }
-  if (raw.byteLength !== size * size * 2) {
-    throw new SitePackError(`height.bin.gz holds ${raw.byteLength} bytes, expected ${size * size * 2}`)
+  if (raw.byteLength !== bytes) {
+    throw new SitePackError(`height.bin.gz holds ${raw.byteLength} bytes, expected ${bytes}`)
   }
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
-  const out = new Uint16Array(size * size)
-  for (let row = 0; row < size; row++) {
+  const out = new Uint16Array(width * height)
+  for (let row = 0; row < height; row++) {
     let previous = 0
-    for (let col = 0; col < size; col++) {
-      const stored = view.getUint16((row * size + col) * 2, true)
+    for (let col = 0; col < width; col++) {
+      const stored = view.getUint16((row * width + col) * 2, true)
       const value = encoding === 'delta' && col > 0 ? (previous + stored) & 0xffff : stored
-      out[row * size + col] = value
+      out[row * width + col] = value
       previous = value
     }
   }

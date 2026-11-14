@@ -5,7 +5,7 @@ import { Fallback } from './components/Fallback'
 import { LayerSwitch } from './components/LayerSwitch'
 import { Letterbox } from './components/Letterbox'
 import { MapReadout } from './components/MapReadout'
-import { RoutePanel, type RouteStats } from './components/RoutePanel'
+import { RoutePlanner } from './components/RoutePlanner'
 import { MarsCanvas } from './components/MarsCanvas'
 import { PlaceList } from './components/PlaceList'
 import { TitleCard } from './components/TitleCard'
@@ -15,6 +15,7 @@ import { getLocation, LOCATIONS } from './data/locations'
 import { STRINGS } from './data/strings'
 import { useReducedMotion } from './hooks/useReducedMotion'
 import type { GroundPoint } from './engine/mapTools'
+import type { RoutePlan, TravelMode } from './engine/routing'
 import type { TerrainLayerName } from './engine/terrainMaterial'
 import { viewInfoStore } from './lib/viewInfo'
 import { hasWebGL } from './lib/webgl'
@@ -27,12 +28,15 @@ export default function App() {
   const [layer, setLayer] = useState<TerrainLayerName>('photo')
   const [waypointMode, setWaypointMode] = useState(false)
   const [waypoints, setWaypoints] = useState<GroundPoint[]>([])
-  const [routeStats, setRouteStats] = useState<RouteStats | null>(null)
+  const [routeStats, setRouteStats] = useState<RoutePlan | null>(null)
+  const [planning, setPlanning] = useState(false)
+  const [travelMode, setTravelMode] = useState<TravelMode>('foot')
   const reducedMotion = useReducedMotion()
   const backRef = useRef<HTMLButtonElement>(null)
 
   /** Waypoints, the cursor readout and the scale belong to one visit to one place. */
   const resetSurfaceTools = () => {
+    setPlanning(false)
     setWaypointMode(false)
     setWaypoints([])
     setRouteStats(null)
@@ -89,6 +93,7 @@ export default function App() {
           onViewInfo={viewInfoStore.set}
           onGroundClick={(point) => setWaypoints((list) => [...list, point])}
           onRouteStats={setRouteStats}
+          travelMode={travelMode}
           onPick={select}
           onHover={setHoveredId}
           onFlightEnd={() => dispatch({ type: 'flightDone' })}
@@ -119,25 +124,47 @@ export default function App() {
       {webgl && view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
       {webgl && view.phase === 'surface' && <p className="surface-hint">{STRINGS.surfaceHint}</p>}
       {webgl && location && <TitleCard key={location.id} location={location} />}
-      {location && view.phase === 'surface' && (
-        <Dossier location={location}>
-          {webgl && (
-            <>
-              <LayerSwitch value={layer} onChange={setLayer} />
-              <RoutePanel
-                adding={waypointMode}
-                count={waypoints.length}
-                stats={routeStats}
-                onToggle={() => setWaypointMode((on) => !on)}
-                onUndo={() => setWaypoints((list) => list.slice(0, -1))}
-                onClear={() => setWaypoints([])}
-              />
-            </>
-          )}
-        </Dossier>
+      {location && view.phase === 'surface' && webgl && planning ? (
+        <RoutePlanner
+          adding={waypointMode}
+          count={waypoints.length}
+          plan={routeStats}
+          mode={travelMode}
+          onMode={setTravelMode}
+          onToggleAdding={() => setWaypointMode((on) => !on)}
+          onUndo={() => setWaypoints((list) => list.slice(0, -1))}
+          onClear={() => setWaypoints([])}
+          onClose={() => {
+            setPlanning(false)
+            setWaypointMode(false)
+            setWaypoints([])
+            setRouteStats(null)
+          }}
+        />
+      ) : (
+        location &&
+        view.phase === 'surface' && (
+          <Dossier location={location}>
+            {webgl && (
+              <>
+                <LayerSwitch value={layer} onChange={setLayer} />
+                <button
+                  type="button"
+                  className="plan-route"
+                  onClick={() => {
+                    setPlanning(true)
+                    setWaypointMode(true)
+                  }}
+                >
+                  {STRINGS.planRoute}
+                </button>
+              </>
+            )}
+          </Dossier>
+        )
       )}
       {webgl && creditLine && <Credits lines={[creditLine]} surface={view.phase === 'surface'} />}
-      {webgl && view.phase === 'surface' && <MapReadout />}
+      {webgl && (view.phase === 'surface' || view.phase === 'orbit') && <MapReadout orbit={view.phase === 'orbit'} />}
       {showBack && (
         <button ref={backRef} type="button" className="back" onClick={back}>
           {STRINGS.back}

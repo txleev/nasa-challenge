@@ -23,6 +23,7 @@ it('reports the 3D view as unavailable when the scene cannot be created, instead
         onViewInfo={() => {}}
         onGroundClick={() => {}}
         onRouteStats={() => {}}
+        travelMode="foot"
         onPick={() => {}}
         onHover={() => {}}
         onFlightEnd={() => {}}

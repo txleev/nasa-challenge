@@ -1,6 +1,8 @@
 import { capturePointer, releasePointer } from './pointerCapture'
 import { RouteGraphics } from './routeGraphics'
-import { drapePath, pathStats, pickGround, type GroundPoint } from './mapTools'
+import { combineLegs, planSingleLeg, type RouteLeg, type RoutePlan, type TravelMode } from './routing'
+import { drapePath, pickGround, vector3ToLatLon, type GroundPoint } from './mapTools'
+import { GlobalElevation } from './globalElevation'
 import {
   BufferGeometry,
   MathUtils,
@@ -8,6 +10,7 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
+  Sphere,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -80,7 +83,7 @@ export interface SceneEvents {
   /** A click on the ground while adding waypoints. */
   onGroundClick(point: GroundPoint): void
   /** Length, climb and descent of the drawn route (null with fewer than two waypoints). */
-  onRouteStats(stats: { metres: number; ascent: number; descent: number } | null): void
+  onRouteStats(plan: RoutePlan | null): void
 }
 
 type Mode = 'orbit' | 'flying' | 'surface'
@@ -133,6 +136,8 @@ export class MarsScene {
   private readonly clouds: Mesh<SphereGeometry, ShaderMaterial>
   private readonly meteors = new Meteors()
   private readonly startedAt = performance.now()
+  /** Coarse heights of the whole planet for the orbit readout; null until loaded (or if it failed). */
+  private globalElevation: GlobalElevation | null = null
   /** When the globe map was ready and the opening sunrise began (ms), or null while Mars waits in shadow. */
   private revealStartedAt: number | null = null
   /** How far the opening frame is shifted (1 in orbit, 0 on the surface), and the offset last applied, in pixels. */
@@ -172,6 +177,9 @@ export class MarsScene {
   /** A one-pointer drag pans, or spins when it started with the right button or Shift held. */
   private dragSpins = false
   private layer: TerrainLayerName = 'photo'
+  private travelMode: TravelMode = 'foot'
+  /** Planned legs by end points and mode, so only changed legs are planned again. */
+  private legCache = new Map<string, RouteLeg>()
   private waypointMode = false
   private waypoints: GroundPoint[] = []
   private readonly route = new RouteGraphics()
@@ -211,6 +219,9 @@ export class MarsScene {
     this.atmosphere = createAtmosphere(this.sun)
     this.atmosphere.renderOrder = 3
     this.clouds = createClouds(this.sun)
+    GlobalElevation.load()
+      .then((g) => (this.globalElevation = g))
+      .catch((error: unknown) => console.warn('No global elevation map; the orbit readout shows no heights.', error))
     this.scene.add(createSky(), this.stars, createGalaxies(), this.meteors.group, this.globe, this.clouds, this.atmosphere, this.pins.group, this.route.group)
     this.tiledGlobe = DEFAULT_IMAGERY
       ? new TiledGlobe(DEFAULT_IMAGERY, this.sun, undefined, { maxTextureSize: this.renderer.capabilities.maxTextureSize })
@@ -407,23 +418,47 @@ export class MarsScene {
     this.rebuildRoute()
   }
 
+  setTravelMode(mode: TravelMode): void {
+    if (mode === this.travelMode) return
+    this.travelMode = mode
+    this.rebuildRoute()
+  }
+
+  /**
+   * Routes every leg over the terrain (around slopes too steep for the travel mode), draws the result draped on the
+   * relief and reports the plan. Legs are kept by their end points and mode, so adding a point only plans the new leg.
+   */
   private rebuildRoute(): void {
     const patch = this.patch
     const terrain = patch?.terrain
     if (!patch || !terrain?.metresAt || !terrain.worldPerMetre || this.waypoints.length === 0) {
       this.route.set([], [])
+      this.legCache.clear()
       this.events.onRouteStats(null)
       return
     }
+    const metresAt = terrain.metresAt
+    const legs: RouteLeg[] = []
+    const kept = new Map<string, RouteLeg>()
+    for (let i = 1; i < this.waypoints.length; i++) {
+      const a = this.waypoints[i - 1]
+      const b = this.waypoints[i]
+      const key = `${patch.loc.id}|${this.travelMode}|${a.lat},${a.lon}|${b.lat},${b.lon}`
+      const leg = this.legCache.get(key) ?? planSingleLeg(a, b, metresAt, this.travelMode)
+      kept.set(key, leg)
+      legs.push(leg)
+    }
+    this.legCache = kept
+    const path = legs.length > 0 ? legs.flatMap((leg, i) => (i === 0 ? leg.points : leg.points.slice(1))) : []
     const worldPerMetre = terrain.worldPerMetre
-    const path = drapePath(this.waypoints, terrain.metresAt, patch.loc.spanDeg / ROUTE_SAMPLES_PER_SPAN)
     // Lifted a little so the line is not buried in the ground it follows.
     const lift = ((patch.loc.spanDeg * Math.PI) / 180) * ROUTE_LIFT
     const toWorld = (p: GroundPoint) => latLonToVector3(p.lat, p.lon, MARS_RADIUS + p.metres * worldPerMetre + lift)
-    this.route.set(path.map(toWorld), this.waypoints.map(toWorld))
+    this.route.set(drapePath(path, metresAt, patch.loc.spanDeg / ROUTE_SAMPLES_PER_SPAN).map(toWorld), this.waypoints.map(toWorld))
     this.updateRouteScreen()
-    this.events.onRouteStats(this.waypoints.length > 1 ? pathStats(path) : null)
+    this.events.onRouteStats(legs.length > 0 ? combineLegs(legs) : null)
   }
+
 
   private updateRouteScreen(): void {
     this.route.setScreen(this.canvas.clientWidth, this.canvas.clientHeight, this.camera.projectionMatrix.elements[5])
@@ -599,13 +634,15 @@ export class MarsScene {
 
   /** Ground metres per screen pixel at the view centre. */
   private metresPerPixel(): number {
-    const distance = this.camera.position.distanceTo(this.controls.target)
+    // In orbit the scale is the one at the nearest point of the planet; on a surface, at the view centre.
+    const distance = this.mode === 'orbit' ? this.camera.position.length() - MARS_RADIUS : this.camera.position.distanceTo(this.controls.target)
     const worldPerPixel = (2 * distance * Math.tan(((this.camera.fov / 2) * Math.PI) / 180)) / (this.canvas.clientHeight * this.camera.zoom)
     return worldPerPixel * MARS_RADIUS_KM * 1000
   }
 
   /** The ground under client pixel (x, y), with its real height; null over the sky, off the map or on an invented surface. */
   private groundAt(clientX: number, clientY: number): GroundPoint | null {
+    if (this.mode === 'orbit') return this.globeAt(clientX, clientY)
     const terrain = this.patch?.terrain
     if (!terrain?.metresAt) return null
     const rect = this.canvas.getBoundingClientRect()
@@ -616,6 +653,20 @@ export class MarsScene {
     if (!hit) return null
     const metres = terrain.metresAt(hit.lat, hit.lon)
     return metres === null ? null : { ...hit, metres }
+  }
+
+  /** In orbit: where the pointer's ray meets the planet (a sphere at this scale), with the height from the global map. */
+  private globeAt(clientX: number, clientY: number): GroundPoint | null {
+    const elevation = this.globalElevation
+    if (!elevation) return null
+    const rect = this.canvas.getBoundingClientRect()
+    const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    this.camera.updateMatrixWorld()
+    this.raycaster.setFromCamera(ndc, this.camera)
+    const hit = this.raycaster.ray.intersectSphere(new Sphere(new Vector3(), MARS_RADIUS), new Vector3())
+    if (!hit) return null
+    const { lat, lon } = vector3ToLatLon(hit)
+    return { lat, lon, metres: elevation.metresAt(lat, lon) }
   }
 
   /** Sends the scale and the ground under the cursor when they change (rounded, so a still view sends nothing). */
@@ -810,6 +861,7 @@ export class MarsScene {
       this.stepSurface(dt)
       this.reportViewInfo()
     } else if (this.mode === 'orbit') {
+      this.reportViewInfo()
       if (!this.reducedMotion && !this.controls.autoRotate && this.idleResumeAt > 0 && now > this.idleResumeAt) {
         this.controls.autoRotate = true
       }

@@ -333,10 +333,166 @@ button:focus-visible {
   outline-offset: 1px;
 }
 
-.route-panel {
+/* Opens the route planner: the one strong button in the dossier. */
+.plan-route {
+  display: block;
+  width: 100%;
   margin: 0 0 1.25rem;
-  padding-bottom: 1.25rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--halo) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--halo) 14%, transparent);
+  color: var(--frost);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.plan-route:hover {
+  background: color-mix(in srgb, var(--halo) 26%, transparent);
+}
+
+/* ---- Route planner: takes the dossier's place on the right ---------------------------------------------------------- */
+
+.route-planner {
+  width: min(24rem, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 2 * var(--bar-height));
+  overflow-y: auto;
+}
+
+.planner-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.9rem;
+}
+
+.planner-header h3 {
+  margin: 0;
+  color: var(--frost);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 560;
+}
+
+.planner-close {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--frost) 80%, transparent);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.travel-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.2rem;
+  margin: 0 0 0.9rem;
+  padding: 0.2rem;
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--abyss) 60%, transparent);
+}
+
+.travel-modes button {
+  padding: 0.45rem 0.4rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: color-mix(in srgb, var(--frost) 75%, transparent);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.travel-modes button[aria-checked='true'] {
+  background: var(--halo);
+  color: var(--abyss);
+}
+
+.route-totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem 0.9rem;
+  margin: 1.1rem 0 0;
+  padding: 1rem 0;
+  border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
+}
+
+.route-totals dt {
+  color: color-mix(in srgb, var(--frost) 60%, transparent);
+  font-size: 0.75rem;
+}
+
+.route-totals dd {
+  margin: 0.1rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Distance and time are what people plan by, so they lead, large. */
+.route-total-main {
+  grid-column: span 3;
+}
+
+.route-total-main:first-child {
+  grid-column: span 1;
+}
+
+.route-total-main:nth-child(2) {
+  grid-column: span 2;
+}
+
+.route-total-main dd {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 520;
+  letter-spacing: -0.01em;
+}
+
+.route-warning {
+  margin: 0.8rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--dust) 18%, transparent);
+  color: var(--frost);
+  font-size: 0.82rem;
+}
+
+.route-legs {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.route-legs li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.9rem;
+  padding: 0.3rem 0;
+}
+
+.route-legs li[data-blocked='true'] {
+  color: var(--dust);
+}
+
+.leg-name {
+  color: color-mix(in srgb, var(--frost) 65%, transparent);
+}
+
+.route-assumption {
+  margin: 1rem 0 0;
+  color: color-mix(in srgb, var(--frost) 45%, transparent);
+  font-size: 0.72rem;
+  line-height: 1.4;
 }
 
 .route-actions {
@@ -506,6 +662,18 @@ button:focus-visible {
   color: var(--dust);
 }
 
+/* In orbit the readout sits in the bottom-left corner, under the hint. */
+.map-readout[data-orbit='true'] {
+  bottom: var(--gutter);
+  height: auto;
+  max-width: 40vw;
+}
+
+.map-readout[data-orbit='true'] ~ .hint,
+.hint:has(~ .map-readout[data-orbit='true']) {
+  bottom: calc(var(--gutter) + 3.4rem);
+}
+
 /* ---- No WebGL: the list and dossier carry the whole experience ---------------------------------------------------- */
 
 .fallback {
@@ -593,6 +761,15 @@ button:focus-visible {
   .title-card {
     top: calc(var(--bar-height) + 0.5rem);
     bottom: auto;
+  }
+
+  .map-readout[data-orbit='true'] {
+    top: auto;
+    bottom: 12.4rem;
+  }
+
+  .hint:has(~ .map-readout[data-orbit='true']) {
+    bottom: 10.6rem;
   }
 
   .map-readout {

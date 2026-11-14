@@ -157,7 +157,7 @@
   },
   "jezero-ring": {
     "centreOf": "jezero",
-    "regionKm": 120,
+    "regionKm": 800,
     "heightSize": 512,
     "imageSize": 2048,
     "exaggeration": 4,
@@ -170,27 +170,31 @@
     ],
     "imagery": [
       {
-        "type": "geotiff",
-        "label": "MRO CTX mosaic MC13 (Robbins), 100 m",
-        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/Mars_MRO_CTX_Equi_Mosaics_Robbins/100mpp/MC13_100mpp.16bit.tif"
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic, greyscale",
+        "zoom": 7
       },
       {
         "type": "trek",
         "label": "Viking MDIM 2.1 colour mosaic, greyscale",
-        "zoom": 7
+        "zoom": 6
       }
     ],
     "tint": [
       {
         "type": "trek",
         "label": "Viking MDIM 2.1 colour mosaic",
-        "zoom": 7
+        "zoom": 6
+      },
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic",
+        "zoom": 5
       }
     ],
     "attribution": [
       "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
-      "Imagery: MRO CTX mosaic (Robbins 2023, NASA / MSSS)",
-      "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+      "Colour and photo: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
     ]
   },
   "gale-ring": {

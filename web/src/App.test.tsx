@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { getLocation } from './data/locations'
@@ -16,13 +16,42 @@ vi.mock('./components/MarsCanvas', () => ({
     onViewInfo: (info: unknown) => void
     onGroundClick: (point: unknown) => void
     onRouteStats: (stats: unknown) => void
+    travelMode: string
   }) => (
     <>
       <output aria-label="scene layer">{props.layer}</output>
       <output aria-label="scene waypoints">{`${props.waypointMode ? 'adding' : 'idle'} ${props.waypoints.length}`}</output>
+      <output aria-label="scene travel mode">{props.travelMode}</output>
       <button onClick={() => props.onViewInfo({ metresPerPixel: 10, cursor: { lat: 18.47, lon: 77.43, metres: -2604.4 } })}>report view</button>
       <button onClick={() => props.onGroundClick({ lat: 18.4, lon: 77.4, metres: -2500 })}>ground click</button>
-      <button onClick={() => props.onRouteStats({ metres: 12_345, ascent: 300, descent: 200 })}>route stats</button>
+      <button
+        onClick={() =>
+          props.onRouteStats({
+            metres: 12_345,
+            ascent: 300,
+            descent: 200,
+            seconds: 4 * 3600 + 10 * 60,
+            maxSlopeDeg: 17.6,
+            blocked: false,
+            legs: [
+              { metres: 5_000, ascent: 100, descent: 50, seconds: 3600, maxSlopeDeg: 12, blocked: false, points: [] },
+              { metres: 7_345, ascent: 200, descent: 150, seconds: 3 * 3600 + 600, maxSlopeDeg: 17.6, blocked: false, points: [] },
+            ],
+          })
+        }
+      >
+        route stats
+      </button>
+      <button
+        onClick={() =>
+          props.onRouteStats({
+            metres: 1000, ascent: 0, descent: 0, seconds: 600, maxSlopeDeg: 40, blocked: true,
+            legs: [{ metres: 1000, ascent: 0, descent: 0, seconds: 600, maxSlopeDeg: 40, blocked: true, points: [] }],
+          })
+        }
+      >
+        blocked route
+      </button>
       <button onClick={props.onFlightEnd}>finish flight</button>
       <button onClick={props.onUnavailable}>scene failed</button>
     </>
@@ -184,32 +213,63 @@ it('shows a scale bar and the coordinates and altitude under the cursor on the s
   expect(screen.queryByText('1 km')).not.toBeInTheDocument()
 })
 
-it('adds waypoints by clicking the ground, shows the route, and undoes or clears it', async () => {
+it('plans a route in its own panel: waypoints, travel mode, totals, legs, then back to the facts', async () => {
   render(<App />)
   await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
   await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
   const scene = () => screen.getByLabelText('scene waypoints')
-  const add = screen.getByRole('button', { name: 'Add waypoints' })
-  expect(add).toHaveAttribute('aria-pressed', 'false')
-  await userEvent.click(add)
-  expect(add).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Plan a route' }))
+  const planner = screen.getByRole('complementary', { name: 'Route planner' })
+  expect(screen.queryByText('Key facts')).not.toBeInTheDocument()
+  // Opening the planner starts adding points straight away.
+  expect(screen.getByRole('button', { name: 'Add waypoints' })).toHaveAttribute('aria-pressed', 'true')
   expect(scene()).toHaveTextContent('adding 0')
   await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
   await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
-  expect(scene()).toHaveTextContent('adding 2')
+  await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
+  expect(scene()).toHaveTextContent('adding 3')
+
+  expect(screen.getByLabelText('scene travel mode')).toHaveTextContent('foot')
+  await userEvent.click(screen.getByRole('radio', { name: 'Crewed rover' }))
+  expect(screen.getByLabelText('scene travel mode')).toHaveTextContent('rover')
+
   await userEvent.click(screen.getByRole('button', { name: 'route stats' }))
-  const route = screen.getByRole('region', { name: 'Route' })
-  expect(route).toHaveTextContent('2 waypoints')
-  expect(route).toHaveTextContent('12.3 km')
-  expect(route).toHaveTextContent('↑ 300 m')
-  expect(route).toHaveTextContent('↓ 200 m')
+  expect(planner).toHaveTextContent('12.3 km')
+  expect(planner).toHaveTextContent('4 h 10 min')
+  expect(planner).toHaveTextContent('↑ 300 m')
+  expect(planner).toHaveTextContent('18°')
+  const legs = screen.getByRole('list', { name: 'Legs' })
+  expect(legs.querySelectorAll('li')).toHaveLength(2)
+  expect(legs).toHaveTextContent('5.0 km')
+
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(scene()).toHaveTextContent('adding 1')
+  expect(scene()).toHaveTextContent('adding 2')
   await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
   expect(scene()).toHaveTextContent('adding 0')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Close route planner' }))
+  expect(screen.getByText('Key facts')).toBeInTheDocument()
+  expect(scene()).toHaveTextContent('idle 0')
+})
+
+it('warns when a leg has no route within the slope limit', async () => {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Plan a route' }))
+  await userEvent.click(screen.getByRole('button', { name: 'blocked route' }))
+  const planner = screen.getByRole('complementary', { name: 'Route planner' })
+  expect(within(planner).getByRole('status')).toHaveTextContent(/too steep/i)
+})
+
+it('leaving the place drops the route', async () => {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'finish flight' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Plan a route' }))
   await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
   await userEvent.click(back()!)
-  expect(scene()).toHaveTextContent('idle 0')
+  expect(screen.getByLabelText('scene waypoints')).toHaveTextContent('idle 0')
 })
 
 it('names the app Submarsive with "mars" picked out', () => {
@@ -222,4 +282,11 @@ it('does not tell people to drag the planet when there is no 3D planet', () => {
   vi.mocked(hasWebGL).mockReturnValue(false)
   render(<App />)
   expect(screen.queryByText(STRINGS.hint)).not.toBeInTheDocument()
+})
+
+it('shows the scale, coordinates and elevation in orbit too', async () => {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: 'report view' }))
+  expect(screen.getByText('1 km')).toBeInTheDocument()
+  expect(screen.getByLabelText('Under the cursor')).toHaveTextContent('−2,604 m')
 })
