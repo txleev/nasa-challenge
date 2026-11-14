@@ -1,0 +1,25 @@
+{
+  "id": "gale",
+  "region": {
+    "lat0": -5.3672,
+    "lon0": 137.811,
+    "latSpanDeg": 3.380780617382052,
+    "lonSpanDeg": 3.3956683293512824
+  },
+  "heightSize": 1024,
+  "imageSize": 2048,
+  "heightMinM": -4682.0,
+  "heightMaxM": 1454.0,
+  "exaggeration": 2,
+  "encoding": "delta",
+  "sources": {
+    "elevation": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, baked at 195.3 m/px)",
+    "imagery": "MRO CTX mosaic MC23 (Robbins), 100 m (MC23_100mpp.16bit.tif, 100 m/px native, baked at 97.7 m/px)",
+    "tint": "Viking MDIM 2.1 colour mosaic (Trek zoom 7, 325 m/px native, baked at 781.2 m/px)"
+  },
+  "attribution": [
+    "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
+    "Imagery: MRO CTX mosaic (Robbins 2023, NASA / MSSS)",
+    "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+  ]
+}

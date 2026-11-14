@@ -1,0 +1,125 @@
+{
+  "_comment": "One entry per surface map. Sources are tried in order; the first that covers the region is used and recorded in meta.json. regionKm must equal regionKm in web/src/data/locations.ts (the contract test in sitePack.test.ts checks the result).",
+  "olympus-mons": {
+    "regionKm": 700,
+    "heightSize": 2048,
+    "imageSize": 4096,
+    "exaggeration": 2,
+    "elevation": [
+      {
+        "type": "geotiff",
+        "label": "HRSC-MOLA blended DEM, global, v2",
+        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/HRSC_MOLA_Blend/Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif"
+      }
+    ],
+    "imagery": [
+      {
+        "type": "geotiff",
+        "label": "MRO CTX mosaics MC08 and MC09 (Robbins), 100 m",
+        "urls": [
+          "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/Mars_MRO_CTX_Equi_Mosaics_Robbins/100mpp/MC08_100mpp.16bit.tif",
+          "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/Mars_MRO_CTX_Equi_Mosaics_Robbins/100mpp/MC09_100mpp.16bit.tif"
+        ]
+      },
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic, greyscale",
+        "zoom": 7
+      }
+    ],
+    "tint": [
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic",
+        "zoom": 7
+      }
+    ],
+    "attribution": [
+      "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
+      "Imagery: MRO CTX mosaic (Robbins 2023, NASA / MSSS)",
+      "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+    ]
+  },
+  "jezero": {
+    "regionKm": 30,
+    "anchor": {
+      "lat": 18.466,
+      "lon": 77.4295
+    },
+    "heightSize": 2048,
+    "imageSize": 4096,
+    "exaggeration": 2,
+    "elevation": [
+      {
+        "type": "geotiff",
+        "label": "Mars 2020 terrain-relative-navigation CTX DTM, 20 m",
+        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/CTX/JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif"
+      },
+      {
+        "type": "geotiff",
+        "label": "HRSC-MOLA blended DEM, global, v2",
+        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/HRSC_MOLA_Blend/Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif"
+      }
+    ],
+    "imagery": [
+      {
+        "type": "geotiff",
+        "label": "Mars 2020 terrain-relative-navigation CTX orthomosaic, 6 m",
+        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/CTX/JEZ_ctx_B_soc_008_orthoMosaic_6m_Eqc_latTs0_lon0.tif"
+      },
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic, greyscale",
+        "zoom": 7
+      }
+    ],
+    "tint": [
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic",
+        "zoom": 7
+      }
+    ],
+    "attribution": [
+      "Elevation and imagery: Mars 2020 terrain-relative-navigation CTX products (USGS Astrogeology / NASA / MSSS)",
+      "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+    ]
+  },
+  "gale": {
+    "regionKm": 200,
+    "heightSize": 1024,
+    "imageSize": 2048,
+    "exaggeration": 2,
+    "elevation": [
+      {
+        "type": "geotiff",
+        "label": "HRSC-MOLA blended DEM, global, v2",
+        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/HRSC_MOLA_Blend/Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif"
+      }
+    ],
+    "imagery": [
+      {
+        "type": "geotiff",
+        "label": "MRO CTX mosaic MC23 (Robbins), 100 m",
+        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/Mars_MRO_CTX_Equi_Mosaics_Robbins/100mpp/MC23_100mpp.16bit.tif"
+      },
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic, greyscale",
+        "zoom": 7
+      }
+    ],
+    "tint": [
+      {
+        "type": "trek",
+        "label": "Viking MDIM 2.1 colour mosaic",
+        "zoom": 7
+      }
+    ],
+    "attribution": [
+      "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
+      "Imagery: MRO CTX mosaic (Robbins 2023, NASA / MSSS)",
+      "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+    ]
+  }
+}

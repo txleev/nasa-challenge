@@ -18,13 +18,16 @@ BASE = "https://trek.nasa.gov/tiles/Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_
 TILE_SIZE = 256
 ZOOM = 4
 ROOT = Path(__file__).resolve().parent.parent
-CACHE = ROOT / "tools" / "cache" / f"trek_z{ZOOM}"
 OUT = ROOT / "web" / "public" / "mars-8k.jpg"
 
 
 def grid_size(z: int) -> tuple[int, int]:
     """(columns, rows) of the Trek tile matrix at zoom z: 2 x 1 at zoom 0, doubling each level."""
     return 2 * 2**z, 2**z
+
+
+def cache_dir(zoom: int) -> Path:
+    return ROOT / "tools" / "cache" / f"trek_z{zoom}"
 
 
 def tile_url(z: int, row: int, col: int) -> str:
@@ -45,13 +48,15 @@ def stitch(tiles: dict[tuple[int, int], Image.Image], columns: int, rows: int, t
     return image
 
 
-def fetch(row: int, col: int) -> Path:
-    path = CACHE / f"{row}_{col}.jpg"
+def fetch(row: int, col: int, zoom: int = ZOOM) -> Path:
+    """Download one tile into the cache (once) and return its path."""
+    path = cache_dir(zoom) / f"{row}_{col}.jpg"
     if path.exists():
         return path
+    path.parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(8):
         try:
-            with urllib.request.urlopen(tile_url(ZOOM, row, col), timeout=60) as response:
+            with urllib.request.urlopen(tile_url(zoom, row, col), timeout=60) as response:
                 data = response.read()
             path.write_bytes(data)
             return path
@@ -64,7 +69,6 @@ def fetch(row: int, col: int) -> Path:
 
 def main() -> None:
     columns, rows = grid_size(ZOOM)
-    CACHE.mkdir(parents=True, exist_ok=True)
     wanted = [(row, col) for row in range(rows) for col in range(columns)]
     with ThreadPoolExecutor(max_workers=3) as pool:
         paths = list(pool.map(lambda rc: fetch(*rc), wanted))

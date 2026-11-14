@@ -5,10 +5,10 @@ Run on 2026-11-14 with `rasterio` 1.5.2 (GDAL 3.12.2). Every number below was re
 ## Decisions
 
 1. **Globe imagery:** bake one global colour image from NASA Trek tiles (z4 = 8192 x 4096). Trek is verified live, so a runtime `WmtsImageryProvider` stays possible later.
-2. **Site imagery:** greyscale CTX. Jezero from the 6 m CTX orthomosaic; Gale and Olympus Mons from the Robbins 100 m CTX quadrangle mosaics.
+2. **Site imagery:** greyscale CTX. Jezero from the 6 m CTX orthomosaic; Gale from the Robbins 100 m CTX quadrangle MC23; Olympus Mons from MC08 and MC09 mosaicked (see the correction under Per-site sources).
 3. **Site elevation:** Jezero from the 20 m CTX DTM; Gale and Olympus Mons from the 200 m MOLA-HRSC blended DEM.
 4. **Site tint:** crop of Trek z7 tiles (326 m/px) over each region.
-5. **Jezero region is 32 km**, not 80 km. The finest data covers 31.9 x 30.2 km, so the region equals that map, not the Gazetteer centre.
+5. **Jezero region is 30 km**, not 80 km. The finest data is 31.9 km wide in the file's equirectangular metres, which is 30.3 km on the ground at 18.5 N, and 30.2 km tall. The region is the largest square on the ground that fits, centred on the map, not on the Gazetteer point. (The spike first said 32 km; that mixed the two widths.)
 6. **The 4096 px imagery from the plan is capped at the source's native size.** Upsampling adds nothing.
 
 ## Coordinates (Gazetteer center-points file, 2,055 features)
@@ -40,6 +40,8 @@ All files are on `https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/` (
 | Jezero | imagery | `mars2020_trn/CTX/JEZ_ctx_B_soc_008_orthoMosaic_6m_Eqc_latTs0_lon0.tif` (36 MB) | 6 m, uint8, 5322 x 5040 | lon 77.160-77.699 E, lat 18.211-18.721 N | not read, file is small |
 | Jezero | elevation | `mars2020_trn/CTX/JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif` (9.7 MB) | 20 m, float32, 1596 x 1512 | same as imagery | not read, file is small |
 
+**Correction (Task 7).** The Olympus Mons row above is wrong: MC09 covers 225-270 E, and the 700 km region reaches from 220.3 E, so MC09 alone leaves the western 5 degrees empty. The "700 km window in 24 s" probe must have been clipped at the file edge. MC08 (`MC08_100mpp.16bit.tif`, 180-225 E, same size and projection) covers the rest, and `tools/bake_site.py` mosaics the two. Gale (MC23, 135-180 E, region 136.1-139.5 E) is fully inside its quad.
+
 Measured with the 200 m DEM: Olympus Mons summit 21,181 m. Gale window height range -4683 to 1456 m. Jezero 80 km window -3189 to -500 m.
 
 Regions and what they resolve (baked sizes are my choice, to be set in `tools/sites.json`):
@@ -48,7 +50,7 @@ Regions and what they resolve (baked sizes are my choice, to be set in `tools/si
 |---|---|---|---|---|---|
 | Olympus Mons | 700 km | 4096 | 171 | 2048 | 342 (native 200) |
 | Gale | 200 km | 2048 | 98 (native 100) | 1024 | 195 (native 200) |
-| Jezero | 32 km | 4096 | 7.8 | 2048 | 15.6 (native 20) |
+| Jezero | 30 km | 4096 | 7.3 | 2048 | 14.6 (native 20) |
 
 ### Finer data that exists but is not used
 

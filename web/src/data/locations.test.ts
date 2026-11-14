@@ -28,7 +28,7 @@ it('takes every coordinate from the Gazetteer file unless an anchor with a reaso
 
 it('derives the span in degrees from the region width in kilometres', () => {
   for (const l of LOCATIONS) expect(l.spanDeg).toBeCloseTo(kmToDeg(l.regionKm), 9)
-  expect(LOCATIONS.map((l) => l.regionKm)).toEqual([700, 32, 200])
+  expect(LOCATIONS.map((l) => l.regionKm)).toEqual([700, 30, 200])
   expect(kmToDeg(700)).toBeCloseTo(11.83, 2)
 })
 

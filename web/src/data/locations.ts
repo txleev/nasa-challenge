@@ -55,11 +55,11 @@ export const LOCATIONS: readonly Location[] = (
       id: 'jezero',
       name: 'Jezero Crater',
       kind: 'crater',
-      regionKm: 32,
+      regionKm: 30,
       anchor: {
         lat: 18.466,
         lon: 77.4295,
-        reason: 'The 6 m CTX map covers 31.9 x 30.2 km and its east edge is at the crater centre, so the view lands on the map centre.',
+        reason: 'The 6 m CTX map covers about 30 x 30 km and its east edge is at the crater centre, so the view lands on the map centre.',
       },
       tagline: 'An ancient lake bed with a river delta.',
       facts: [

@@ -1,0 +1,25 @@
+{
+  "id": "olympus-mons",
+  "region": {
+    "lat0": 18.6528,
+    "lon0": -133.8025,
+    "latSpanDeg": 11.832732160837182,
+    "lonSpanDeg": 12.488713372571004
+  },
+  "heightSize": 2048,
+  "imageSize": 4096,
+  "heightMinM": -2777.0,
+  "heightMaxM": 21205.0,
+  "exaggeration": 2,
+  "encoding": "delta",
+  "sources": {
+    "elevation": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, baked at 341.8 m/px)",
+    "imagery": "MRO CTX mosaics MC08 and MC09 (Robbins), 100 m (MC08_100mpp.16bit.tif + MC09_100mpp.16bit.tif, 100 m/px native, baked at 170.9 m/px, 0.8% no data filled)",
+    "tint": "Viking MDIM 2.1 colour mosaic (Trek zoom 7, 325 m/px native, baked at 2734.4 m/px)"
+  },
+  "attribution": [
+    "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
+    "Imagery: MRO CTX mosaic (Robbins 2023, NASA / MSSS)",
+    "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+  ]
+}
