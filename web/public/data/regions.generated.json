@@ -1,0 +1,56 @@
+[
+  {
+    "id": "jezero",
+    "name": "Jezero Crater",
+    "bbox": [
+      76.5,
+      17.5,
+      78.5,
+      19.5
+    ],
+    "center": [
+      77.5,
+      18.5
+    ],
+    "imageryUrl": "ctx-jezero.pmtiles",
+    "imageryMinZoom": 7,
+    "imageryMaxZoom": 14,
+    "demUrl": null,
+    "hiriseUrl": "hirise-jezero.pmtiles",
+    "hiriseBbox": [
+      77.38,
+      18.4,
+      77.52,
+      18.5
+    ],
+    "hiriseMinZoom": 13,
+    "hiriseMaxZoom": 18
+  },
+  {
+    "id": "gale",
+    "name": "Gale Crater",
+    "bbox": [
+      136.4,
+      -6.7,
+      139.2,
+      -4.0
+    ],
+    "center": [
+      137.8,
+      -5.35
+    ],
+    "imageryUrl": "ctx-gale.pmtiles",
+    "imageryMinZoom": 7,
+    "imageryMaxZoom": 14,
+    "demUrl": null,
+    "hiriseUrl": "hirise-gale.pmtiles",
+    "hiriseBbox": [
+      137.37,
+      -4.65,
+      137.51,
+      -4.53
+    ],
+    "hiriseMinZoom": 13,
+    "hiriseMaxZoom": 18
+  }
+]

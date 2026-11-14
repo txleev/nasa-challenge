@@ -1,7 +1,15 @@
-.venv/
+data/raw/
+*.tif
+*.zip
 .env
+node_modules/
 __pycache__/
-*.pyc
-.pytest_cache/
-data/
-!data/README.md
+.venv/
+# tile pipeline
+tiles/out/
+tiles/tmp/
+*.pmtiles
+*.mbtiles
+*.img
+web/dist/
+tiles/certs/

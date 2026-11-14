@@ -1,0 +1,24 @@
+SITE ?= jezero
+PY ?= python
+
+.PHONY: fetch process web test
+fetch:   ## download + cache raw data for SITE
+	$(PY) -m pipeline.run fetch --site $(SITE)
+process: ## build heatmaps/scorecards into data/processed for SITE
+	$(PY) -m pipeline.run process --site $(SITE)
+web:     ## start the frontend dev server
+	cd web && npm run dev
+test:
+	pytest -q
+
+# --- Mars basemap tiles (tiles/, GDAL in Docker) ---
+.PHONY: tiles-quickstart tiles-all tiles-serve web-test
+tiles-quickstart: ## coarse global DEM + Viking via /vsicurl and Trek WMTS (~10 min)
+	$(MAKE) -C tiles labels quickstart
+	CTX_PLAN_ONLY=1 $(MAKE) -C tiles ctx
+tiles-all:        ## full-resolution tiles (tens of GB download, hours)
+	$(MAKE) -C tiles all
+tiles-serve:      ## serve tiles/out with Range + CORS on :8787
+	cd web && npm run tiles:serve
+web-test:
+	cd web && npx vitest run

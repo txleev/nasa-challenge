@@ -1,0 +1,4 @@
+# AOI in -180..180 E longitude, planetocentric latitude. TODO: confirm bounds.
+name: jezero
+title: Jezero Crater
+bbox: {lon_min: 77.0, lat_min: 18.0, lon_max: 78.0, lat_max: 19.0}

@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-space: #0b0706;
+  --color-dust: #c1440e;
+  --color-dust-light: #e08a5a;
+  --font-display: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+.maplibregl-ctrl-attrib { font-size: 10px; }
+.maplibregl-ctrl-bottom-right { bottom: 28px; }

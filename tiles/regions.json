@@ -1,0 +1,7 @@
+[
+  { "id": "jezero", "name": "Jezero Crater", "bbox": [76.5, 17.5, 78.5, 19.5],
+    "hrsc": { "mosaic": "https://hrscteam.dlr.de/public/data/HMC30/MC13E/HMC_13E10_da5.tif" },
+    "hirise": { "focus": [77.38, 18.40, 77.52, 18.50], "count": 4, "note": "Perseverance landing site 77.451E 18.445N" } },
+  { "id": "gale", "name": "Gale Crater", "bbox": [136.4, -6.7, 139.2, -4.0],
+    "hirise": { "focus": [137.37, -4.65, 137.51, -4.53], "count": 4, "note": "Curiosity landing site 137.442E 4.590S" } }
+]

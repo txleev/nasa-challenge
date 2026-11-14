@@ -1,0 +1,65 @@
+# Mars Mission Planner — NASA Space Apps 2026 ("Interplanetary Survival Guide: Martian Map")
+
+## Product
+Interactive map + decision panels for mission MANAGERS (not scientists/astronauts). For a candidate site answer:
+Is a crewed mission possible? What does it require? What are the limits and risks?
+Focus: low-researched, robot-unreached sites + recent discoveries that suggest new missions.
+
+Screens: (1) map with switchable layers: base imagery, heatmaps (terrain hazard, slope, radiation dose, temperature range),
+soft-ground/rock, geologic units, rover traverses, "Recent discoveries" markers; (2) site scorecard: score 0-100 +
+GO/CAUTION/NO-GO, top 3 limitations, requirements (gear, EVA limit, crew, rover, power/heating), confidence;
+(3) comparison of 2-4 sites; (4) space-weather strip (DONKI); (5) printable one-page mission brief per site.
+Validation: scores at Jezero/Gale vs what rovers experienced → new sites (Arcadia Planitia, Hellas floor, Valles Marineris walls).
+
+## Stack
+- `pipeline/` Python 3.11. `pipeline/sources/base.py`: `DataSource` (fetch(), get_json(), save_json(), cfg). One file per source.
+  rasterio, numpy, geopandas. Heatmaps = colourised georeferenced PNG + bounds, made by the pipeline (never in browser).
+- `web/` Vite + React + TypeScript + MapLibre GL 5 (react-map-gl/maplibre, flat Mercator only — no globe, 3D terrain; high detail only in tiles/regions.json), Tailwind, PMTiles.
+  Landing hero = full-screen Mars map; dashboard screens build on the same map. Mars constants/maths only in `web/src/map/mars.ts` (unit-tested).
+  MapLibre thinks it is Earth: terrain exaggeration 1.878 = true proportions; never use ScaleControl (Earth metres).
+- `tiles/` GDAL-in-Docker basemap pipeline → static `tiles/out/*.pmtiles` (git-ignored), served via `VITE_TILES_BASE_URL`.
+  `make tiles-quickstart`, `make -C tiles dem|viking|ctx|labels|all`. Details + gotchas: `tiles/README.md`.
+- `data/raw/` git-ignored downloads; `data/processed/` small outputs for web. Site AOIs: `config/sites/<name>.yaml`.
+- Commands: `make fetch SITE=jezero`, `make process SITE=jezero`, `make web`.
+- Data contract: `.claude/skills/data-contract/SKILL.md` (only shared interface). Source details: `.claude/skills/nasa-data-sources/`.
+
+## Data sources (fixed — ask before adding)
+Trek WMTS tiles · USGS Astrogeology (SIM 3292 geologic map, MOLA/site DEMs) · Curiosity path (hand-digitised GeoJSON) ·
+Perseverance raw images + M20 waypoints/traverse · Worldview/GIBS (Earth analog, minimal) · CCMC DONKI (done: `pipeline/sources/donki.py`) ·
+RAD/REMS baseline constants (`data/processed/environment_baseline.json`) · curated `data/processed/discoveries.geojson`
+(never invent entries/coordinates; leave TODO).
+Basemap (approved 2026-11-14): HRSC-MOLA blended DEM 200 m (USGS) · Viking MDIM 2.1 colour mosaic (USGS) ·
+Murray Lab CTX global mosaic 5 m (regions only) · IAU/USGS nomenclature (labels + search) ·
+HiRISE RDR 25 cm (region focus boxes) · HRSC DTMs 50 m (regions; DLR HMC-30 + PDS DA4 via ODE search).
+
+## Mars geo facts
+Radius 3,396,190 m. USGS lon 0-360E vs Trek -180..180 → always normalise. Never EPSG:4326; use IAU_2015:49900
+or `+proj=longlat +R=3396190 +no_defs`.
+
+## UI rules
+- Plain language first, numbers second. Every layer and score has a one-sentence "what this means".
+- Every number shows unit, data source, confidence label (High/Medium/Low from resolution + coverage).
+- Every heatmap has a legend with real units, colour-blind-safe sequential palette (viridis/cividis); diverging only for above/below a threshold.
+- Max 5 layers visible by default; rest behind "More layers". No jargon without a tooltip.
+- Scores are explainable: show the 3 factors that moved the score most.
+
+## Rules
+Token and loop discipline:
+- Hackathon mode: working demo > perfect code. Smallest change that works. No refactors unless asked.
+- Task with >3 steps: write a 3-7 line plan, then execute. Don't re-plan unless something fails.
+- Max 2 attempts at the same fix. On the 3rd failure STOP: write what you tried + exact error, ask.
+- Never loop on re-reading the same file, re-running the same failing command, re-searching the same query.
+- Don't explore the whole repo. Read only files named in the task or listed here. Narrow grep before opening a file.
+- Never read `data/raw/` or any file > 200 KB. Rasters: `gdalinfo` / `rio info`. JSON: `jq 'keys'` or `head -c 2000`.
+- Never print full API responses: counts, keys, one sample record.
+- Network: timeout 20 s, max 2 retries with backoff. Cache every download in `data/raw/` and reuse.
+- No new dependencies or data sources without asking.
+- Ask instead of guessing when a choice changes the data contract (file names, JSON schemas).
+- Done: one-paragraph summary + files changed. No recap of steps.
+- Suggest /compact at ~50% context; new session per major feature.
+
+Delegation:
+- One subagent per independent task; give it exact files + output contract; it returns a <=10 line summary.
+- Don't delegate tasks that need this conversation's context.
+- Agents: data-source-builder, geo-processor, mission-analyst, map-dashboard, verifier (read-only), pitch-writer.
+- Commands: /source /site /layer /score /check /pitch. Parallel work: `docs/parallel.md`.
