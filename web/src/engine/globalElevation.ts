@@ -38,15 +38,6 @@ export class GlobalElevation {
     return heightMinM + (q / 65535) * (heightMaxM - heightMinM)
   }
 
-  /** Every pixel in kilometres above the datum, in the grid's order (north row first, from 180 W). */
-  kilometres(): Float32Array {
-    const { heightMinM, heightMaxM } = this.meta
-    const out = new Float32Array(this.grid.length)
-    const step = (heightMaxM - heightMinM) / 65535 / 1000
-    for (let i = 0; i < this.grid.length; i++) out[i] = heightMinM / 1000 + this.grid[i] * step
-    return out
-  }
-
   static async load(fetchImpl: typeof fetch = fetch): Promise<GlobalElevation> {
     const base = typeof import.meta.env?.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/'
     const metaResponse = await fetchImpl(`${base}mars-elevation.json`)

@@ -1,7 +1,7 @@
 import { capturePointer, releasePointer } from './pointerCapture'
 import { RouteGraphics } from './routeGraphics'
 import { combineLegs, planSingleLeg, type RouteLeg, type RoutePlan, type TravelMode } from './routing'
-import { drapePath, pickGround, type GroundPoint } from './mapTools'
+import { drapePath, pickGround, vector3ToLatLon, type GroundPoint } from './mapTools'
 import { GlobalElevation } from './globalElevation'
 import {
   BufferGeometry,
@@ -10,6 +10,7 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
+  Sphere,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -23,7 +24,6 @@ import { LOCATIONS, type Location } from '../data/locations'
 import { latLonToVector3, surfaceFrame } from '../lib/geo'
 import { flightBlend, type Blend } from './blend'
 import { MARS_RADIUS, MARS_RADIUS_KM } from './constants'
-import { createElevationTexture, createReliefUniforms, GLOBE_EXAGGERATION, reliefExaggeration, worldPerKm } from './relief'
 import {
   createFlight,
   DEFAULT_ORBIT_POSE,
@@ -143,9 +143,6 @@ export class MarsScene {
   /** How far the opening frame is shifted (1 in orbit, 0 on the surface), and the offset last applied, in pixels. */
   private appliedOffset = { x: Number.NaN, y: Number.NaN }
   private readonly pins = createPins(LOCATIONS)
-  /** The global height map and exaggeration shared by the drawn globe and the imagery tiles. */
-  private readonly relief = createReliefUniforms()
-  private disposed = false
   private readonly raycaster = new Raycaster()
 
   private reducedMotion: boolean
@@ -218,25 +215,16 @@ export class MarsScene {
     this.camera.lookAt(DEFAULT_ORBIT_POSE.target)
 
     // The sky, stars and galaxies draw first: the globe may stop writing depth while a patch is shown.
-    this.globe = createGlobe(this.sun, this.relief)
-    this.atmosphere = createAtmosphere(this.sun, this.relief)
+    this.globe = createGlobe(this.sun)
+    this.atmosphere = createAtmosphere(this.sun)
     this.atmosphere.renderOrder = 3
     this.clouds = createClouds(this.sun)
     GlobalElevation.load()
-      .then((g) => {
-        if (this.disposed) return
-        this.globalElevation = g
-        // The whole planet takes on its real relief: the globe and tiles rise, and the pins with them.
-        this.relief.uElevation.value = createElevationTexture(g)
-        this.relief.uElevationSize.value = [g.meta.width, g.meta.height]
-        this.relief.uReliefOn.value = 1
-        const scale = worldPerKm(GLOBE_EXAGGERATION)
-        this.pins.setGround((lat, lon) => (g.metresAt(lat, lon) / 1000) * scale)
-      })
-      .catch((error: unknown) => console.warn('No global elevation map; the globe stays smooth and the orbit readout shows no heights.', error))
+      .then((g) => (this.globalElevation = g))
+      .catch((error: unknown) => console.warn('No global elevation map; the orbit readout shows no heights.', error))
     this.scene.add(createSky(), this.stars, createGalaxies(), this.meteors.group, this.globe, this.clouds, this.atmosphere, this.pins.group, this.route.group)
     this.tiledGlobe = DEFAULT_IMAGERY
-      ? new TiledGlobe(DEFAULT_IMAGERY, this.sun, undefined, { maxTextureSize: this.renderer.capabilities.maxTextureSize, relief: this.relief })
+      ? new TiledGlobe(DEFAULT_IMAGERY, this.sun, undefined, { maxTextureSize: this.renderer.capabilities.maxTextureSize })
       : null
     if (this.tiledGlobe) this.scene.add(this.tiledGlobe.group)
 
@@ -319,7 +307,6 @@ export class MarsScene {
   }
 
   dispose(): void {
-    this.disposed = true
     this.flightToken++
     this.renderer.setAnimationLoop(null)
     this.resizeObserver.disconnect()
@@ -335,7 +322,6 @@ export class MarsScene {
     this.meteors.dispose()
     this.route.dispose()
     this.tiledGlobe?.dispose()
-    this.relief.uElevation.value.dispose()
     this.scene.traverse((object: Object3D) => {
       const mesh = object as Mesh
       mesh.geometry?.dispose()
@@ -677,11 +663,10 @@ export class MarsScene {
     const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
     this.camera.updateMatrixWorld()
     this.raycaster.setFromCamera(ndc, this.camera)
-    // March to the raised ground at the globe's current exaggeration, so the point under a volcano's flank is right.
-    const scale = this.relief.uReliefScale.value
-    const hit = pickGround(this.raycaster.ray.origin, this.raycaster.ray.direction, (lat, lon) => (elevation.metresAt(lat, lon) / 1000) * scale)
+    const hit = this.raycaster.ray.intersectSphere(new Sphere(new Vector3(), MARS_RADIUS), new Vector3())
     if (!hit) return null
-    return { ...hit, metres: elevation.metresAt(hit.lat, hit.lon) }
+    const { lat, lon } = vector3ToLatLon(hit)
+    return { lat, lon, metres: elevation.metresAt(lat, lon) }
   }
 
   /** Sends the scale and the ground under the cursor when they change (rounded, so a still view sends nothing). */
@@ -909,10 +894,6 @@ export class MarsScene {
     ;(this.atmosphere.material as ShaderMaterial).uniforms.uStrength.value = glow
     ;(this.globe.material as ShaderMaterial).uniforms.uStrength.value = glow // the limb glow on the globe fades with it
     this.tiledGlobe?.setStrength(glow)
-    // The globe's relief eases to the site map's exaggeration as that map fades in, so the two meet.
-    const sitePerMetre = this.patch?.terrain.worldPerMetre
-    const siteExaggeration = sitePerMetre ? sitePerMetre * MARS_RADIUS_KM * 1000 : null
-    this.relief.uReliefScale.value = worldPerKm(reliefExaggeration(siteExaggeration, this.patchOpacity))
     this.tiledGlobe?.update(this.camera.position)
 
     // Space: twinkle, drifting clouds that thin out on approach, a falling star now and then.
