@@ -31,12 +31,12 @@ describe('zoomFloorAltitude', () => {
 })
 
 describe('navLimits', () => {
-  it('pans over the region minus the faded edge and a margin, and zooms from a quarter of the pixel floor to 3x the start', () => {
+  it('pans over the region minus the faded edge and a margin, and zooms from a quarter of the pixel floor to 8x the start', () => {
     const l = limitsFor()
     const start = initialNav(JEZERO)
     expect(l.halfLatDeg).toBeCloseTo((0.5 - 0.12 - 0.03) * JEZERO.spanDeg, 9)
     expect(l.halfLonDeg).toBeCloseTo(l.halfLatDeg / Math.cos(JEZERO.lat * DEG), 9)
-    expect(l.maxAltitude).toBeCloseTo(3 * start.altitude, 9)
+    expect(l.maxAltitude).toBeCloseTo(8 * start.altitude, 9)
     expect(l.minAltitude).toBeCloseTo(zoomFloorAltitude((JEZERO.regionKm * 1000) / 4096) / 4, 9)
     expect(l.minAltitude).toBeLessThan(start.altitude)
   })

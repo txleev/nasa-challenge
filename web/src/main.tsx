@@ -1,4 +1,4 @@
-import '@fontsource/young-serif/400.css'
+import '@fontsource-variable/unbounded'
 import '@fontsource/atkinson-hyperlegible-next/400.css'
 import '@fontsource/atkinson-hyperlegible-next/700.css'
 import './styles/tokens.css'

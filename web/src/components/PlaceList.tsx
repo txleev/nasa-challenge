@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Location } from '../data/locations'
 import { STRINGS } from '../data/strings'
+import { formatCoords } from '../lib/geo'
 
 interface PlaceListProps {
   locations: readonly Location[]
@@ -36,7 +37,8 @@ export function PlaceList({ locations, activeId, hoveredId, onSelect, onHover, f
               onFocus={() => onHover(loc.id)}
               onBlur={() => onHover(null)}
             >
-              {loc.name}
+              <span className="place-name">{loc.name}</span>
+              <span className="place-meta">{formatCoords(loc.lat, loc.lon)}</span>
             </button>
           </li>
         ))}

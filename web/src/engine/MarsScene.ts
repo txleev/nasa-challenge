@@ -15,6 +15,7 @@ import {
   Vector3,
   WebGLRenderer,
   type Material,
+  type SphereGeometry,
   type Object3D,
   type ShaderMaterial,
 } from 'three'
@@ -36,8 +37,8 @@ import {
 } from './flight'
 import { DEFAULT_IMAGERY } from './imagery'
 import { createPins } from './pins'
-import { createAtmosphere, createGlobe, createStars, type SunUniform } from './planet'
-import { PALETTE } from './shaders'
+import { createAtmosphere, createGlobe, type SunUniform } from './planet'
+import { createClouds, createGalaxies, createSky, createStarfield, Meteors } from './space'
 import { FallbackTerrainProvider, RealTerrainProvider } from './realTerrain'
 import {
   clipPlanes,
@@ -129,6 +130,12 @@ export class MarsScene {
   /** Real imagery over the procedural globe; null when no imagery is configured. */
   private readonly tiledGlobe: TiledGlobe | null
   private readonly atmosphere: Mesh
+  private readonly stars = createStarfield()
+  private readonly clouds: Mesh<SphereGeometry, ShaderMaterial>
+  private readonly meteors = new Meteors()
+  private readonly startedAt = performance.now()
+  /** How far the opening frame is shifted (1 in orbit, 0 on the surface), and the offset last applied, in pixels. */
+  private appliedOffset = { x: Number.NaN, y: Number.NaN }
   private readonly pins = createPins(LOCATIONS)
   private readonly raycaster = new Raycaster()
 
@@ -188,18 +195,18 @@ export class MarsScene {
         new ProceduralTerrainProvider(),
       )
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    this.renderer.setClearColor(PALETTE.twilight)
+    this.renderer.setClearColor(0x060913)
 
     this.camera = new PerspectiveCamera(40, 1, 0.01, 200)
     this.camera.position.copy(DEFAULT_ORBIT_POSE.position)
     this.camera.lookAt(DEFAULT_ORBIT_POSE.target)
 
-    const stars = createStars()
-    stars.renderOrder = -10 // drawn first: the globe may stop writing depth while a patch is shown
+    // The sky, stars and galaxies draw first: the globe may stop writing depth while a patch is shown.
     this.globe = createGlobe(this.sun)
     this.atmosphere = createAtmosphere(this.sun)
     this.atmosphere.renderOrder = 3
-    this.scene.add(stars, this.globe, this.atmosphere, this.pins.group)
+    this.clouds = createClouds(this.sun)
+    this.scene.add(createSky(), this.stars, createGalaxies(), this.meteors.group, this.globe, this.clouds, this.atmosphere, this.pins.group)
     this.tiledGlobe = DEFAULT_IMAGERY
       ? new TiledGlobe(DEFAULT_IMAGERY, this.sun, undefined, { maxTextureSize: this.renderer.capabilities.maxTextureSize })
       : null
@@ -296,6 +303,7 @@ export class MarsScene {
     window.removeEventListener('keydown', this.onKeyDown)
     this.canvas.removeEventListener('contextmenu', this.onContextMenu)
     this.controls.dispose()
+    this.meteors.dispose()
     this.tiledGlobe?.dispose()
     this.scene.traverse((object: Object3D) => {
       const mesh = object as Mesh
@@ -572,6 +580,24 @@ export class MarsScene {
     this.applyPose(pose)
   }
 
+  /**
+   * The opening frame puts Mars to the right of centre on wide screens (the name sits on the left) and a little lower
+   * on tall ones (the name sits on top). The shift eases away as the camera turns toward a surface.
+   */
+  private updateFraming(): void {
+    const w = this.canvas.clientWidth
+    const h = this.canvas.clientHeight
+    if (w === 0 || h === 0) return
+    const amount = 1 - this.cameraUpBlend
+    const wide = w / h > 1.1
+    const x = Math.round((wide ? -0.25 * w : 0) * amount)
+    const y = Math.round((wide ? 0 : -0.02 * h) * amount)
+    if (x === this.appliedOffset.x && y === this.appliedOffset.y) return
+    this.appliedOffset = { x, y }
+    if (x === 0 && y === 0) this.camera.clearViewOffset()
+    else this.camera.setViewOffset(w, h, x, y, w, h)
+  }
+
   /** Ground metres per screen pixel at the view centre. */
   private metresPerPixel(): number {
     const distance = this.camera.position.distanceTo(this.controls.target)
@@ -755,6 +781,7 @@ export class MarsScene {
     const height = this.canvas.clientHeight
     if (width === 0 || height === 0) return
     this.renderer.setSize(width, height, false)
+    this.appliedOffset = { x: Number.NaN, y: Number.NaN }
     this.camera.aspect = width / height
     // On a narrow screen zoom out so the whole planet still fits across the width.
     this.camera.zoom = Math.min(1, this.camera.aspect * 0.93)
@@ -781,6 +808,7 @@ export class MarsScene {
       this.controls.update()
     }
 
+    this.updateFraming()
     this.updateClipPlanes()
     this.camera.updateMatrixWorld()
     // Light the planet from the camera's upper left so every angle shows relief.
@@ -793,6 +821,17 @@ export class MarsScene {
     ;(this.globe.material as ShaderMaterial).uniforms.uStrength.value = glow // the limb glow on the globe fades with it
     this.tiledGlobe?.setStrength(glow)
     this.tiledGlobe?.update(this.camera.position)
+
+    // Space: twinkle, drifting clouds that thin out on approach, a falling star now and then.
+    const seconds = (now - this.startedAt) / 1000
+    const starUniforms = this.stars.material.uniforms
+    starUniforms.uTime.value = seconds
+    starUniforms.uPixelRatio.value = this.renderer.getPixelRatio()
+    starUniforms.uTwinkle.value = this.reducedMotion ? 0 : 1
+    this.clouds.material.uniforms.uTime.value = this.reducedMotion ? 0 : seconds
+    this.clouds.material.uniforms.uStrength.value = glow
+    this.clouds.visible = glow > 0.01
+    this.meteors.update(dt, this.camera, !this.reducedMotion)
 
     // While a patch is on screen the globe stops writing depth, so crater floors that sit
     // below the sphere are not hidden by it. Pins are scaled away before that happens.

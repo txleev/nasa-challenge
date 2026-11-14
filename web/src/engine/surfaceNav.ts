@@ -21,8 +21,8 @@ const EDGE_MARGIN = 0.03
 const SMOOTHING_PER_SECOND = 10
 /** Zoom may go this many times below the altitude where one screen pixel meets one photo pixel (the photo softens). */
 const ZOOM_PAST_PIXEL = 4
-/** Zoom out to this many times the starting altitude, so the outer ring and the horizon come into view. */
-const MAX_ZOOM_OUT = 3
+/** Zoom out to this many times the starting altitude, so the outer ring, the horizon and space come into view. */
+const MAX_ZOOM_OUT = 8
 /** Without photo resolution (procedural surface), zoom in to this fraction of the starting altitude. */
 const PROCEDURAL_ZOOM_IN = 1 / 6
 /** The camera keeps at least this fraction of its altitude above the ground beneath it. */

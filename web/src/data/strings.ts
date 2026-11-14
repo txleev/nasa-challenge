@@ -1,7 +1,8 @@
 /** Every user-facing string lives here so the interface can be translated later. */
 export const STRINGS = {
-  appName: 'Areography',
-  hint: 'Drag to turn. Pick a place.',
+  appName: 'Submarsive',
+  tagline: 'Fly down to three real places on Mars, rebuilt from NASA and USGS maps.',
+  hint: 'Drag to turn Mars, or pick a place to land.',
   surfaceHint: 'Drag to move. Scroll or pinch to zoom. Right-drag or twist to turn.',
   layerLabel: 'Map layer',
   scaleLabel: 'Map scale',

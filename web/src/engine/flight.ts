@@ -3,7 +3,8 @@ import type { Location } from '../data/locations'
 import { surfaceFrame } from '../lib/geo'
 import { initialNav, poseForNav } from './surfaceNav'
 
-const ORBIT_DISTANCE = 3.2
+/** Close enough that Mars fills the opening frame. */
+const ORBIT_DISTANCE = 2.55
 
 export interface Pose {
   position: Vector3

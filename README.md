@@ -1,6 +1,6 @@
-# Areography
+# Submarsive
 
-A browser prototype of Mars as a 3D globe. Three named places sit on it (Olympus Mons, Jezero and Gale). Pick one, from a pin on the globe or from the list, and the camera descends from orbit to a surface view with a title card and a short dossier. Escape or the back button returns you to orbit.
+A browser prototype of Mars as a 3D globe. It opens on a close-up of Mars in a deep sky (stars, distant galaxies, nebulae, the odd falling star and thin water-ice clouds over the planet; all of that is scenery, not data). Three named places sit on it (Olympus Mons, Jezero and Gale). Pick one, from a pin on the globe or from the list, and the camera descends from orbit to a surface view with a title card and a short dossier. Escape or the back button returns you to orbit.
 
 The globe shows the real Viking colour map. Each place has one fixed map of real photo and elevation data (see "Real Mars data"). On the surface you can pan, zoom and turn: drag or arrow keys to move, scroll wheel, pinch or `+` / `-` to zoom, right-drag, Shift-drag, a two-finger twist or `Q` / `E` to turn. The map can be shown as a photo or coloured by elevation. A scale bar and the coordinates and real altitude under the cursor sit in the bottom bar. With "Add waypoints" on, clicks drop points and a route is drawn along the relief, with its length over the ground (slopes included), climb and descent. You can pan out across the whole outer ring, not just the sharp site map. If a site's data cannot load, the app falls back to an invented (procedural) surface and logs one console warning.
 
@@ -63,7 +63,7 @@ Finer data exists for Jezero and Gale (HiRISE, 1 m) but covers only part of the 
 `engine/terrain.ts` defines the `TerrainProvider` seam. The app uses `RealTerrainProvider` (builds a patch from a site pack, vertices on the planet so curvature is right) and falls back to `ProceduralTerrainProvider` when a pack is missing or invalid. To add a place: add it to `data/locations.ts` and `tools/sites.json`, run `tools/bake_site.py <id>`, and commit the pack.
 
 - **One fixed map per place.** Detail is the region width divided by the map's pixels: about 7.3 m/px photo at Jezero (30 km), 98 m/px at Gale (200 km) and 171 m/px at Olympus Mons (700 km). Heights are coarser (15 m, 195 m and 342 m per pixel). Big places are softer.
-- **Zoom** goes down to a quarter of the altitude where one screen pixel meets one photo pixel, so the closest views are soft (nothing invented is added), and out to 3 times the starting altitude.
+- **Zoom** goes down to a quarter of the altitude where one screen pixel meets one photo pixel, so the closest views are soft (nothing invented is added), and out to 8 times the starting altitude, far enough to see the planet's curve against space.
 - **Outer ring.** Each site also has a coarser map 3 to 4 times wider (`<id>-ring` in `tools/sites.json` and `web/public/sites/`), from the HRSC-MOLA DEM and a CTX mosaic or the Viking mosaic, so relief carries on beyond the site map. It sinks slightly under the site map so the sharper map is always on top. A site without a ring still works.
 - Heights are exaggerated (Jezero 4 times, Gale 3, Olympus Mons 2.5, set per site in `tools/sites.json` and each `meta.json`; the ring follows its site) because real relief is hard to see at this scale. Exaggeration is read at load time, so changing it needs no rebake.
 - The photos carry their own shadows, so lighting on them is deliberately gentle.

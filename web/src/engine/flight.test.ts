@@ -78,12 +78,12 @@ it('flight durations stay within 2 to 3.5 s, grow with span, and are 0 under red
   expect(flightDuration(28, true)).toBe(0)
 })
 
-it('orbitPoseAbove sits 3.2 out along the location direction, looking at the centre', () => {
+it('orbitPoseAbove sits 2.55 out along the location direction, looking at the centre', () => {
   const p = orbitPoseAbove(JEZERO)
-  expect(p.position.length()).toBeCloseTo(3.2)
+  expect(p.position.length()).toBeCloseTo(2.55)
   expect(p.position.clone().normalize()).toBeCloseToVec(surfaceFrame(JEZERO.lat, JEZERO.lon).up)
   expect(p.target.length()).toBeCloseTo(0)
-  expect(DEFAULT_ORBIT_POSE.position.length()).toBeCloseTo(3.2)
+  expect(DEFAULT_ORBIT_POSE.position.length()).toBeCloseTo(2.55)
 })
 
 it('surfacePose camera is above the surface and looks at the location', () => {

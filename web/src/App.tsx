@@ -9,6 +9,7 @@ import { RoutePanel, type RouteStats } from './components/RoutePanel'
 import { MarsCanvas } from './components/MarsCanvas'
 import { PlaceList } from './components/PlaceList'
 import { TitleCard } from './components/TitleCard'
+import { Wordmark } from './components/Wordmark'
 import { CREDITS } from './data/credits'
 import { getLocation, LOCATIONS } from './data/locations'
 import { STRINGS } from './data/strings'
@@ -101,18 +102,21 @@ export default function App() {
         </div>
       )}
       <Letterbox closed={view.phase !== 'orbit'} />
-      <p className="brand">{STRINGS.appName}</p>
-      {showList && (
-        <PlaceList
-          locations={LOCATIONS}
-          activeId={view.phase === 'orbit' ? null : view.id}
-          hoveredId={hoveredId}
-          onSelect={select}
-          onHover={setHoveredId}
-          focusId={view.phase === 'ascending' ? view.id : null}
-        />
-      )}
-      {view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
+      <header className="hero" data-mode={showList ? 'orbit' : 'surface'}>
+        <Wordmark />
+        {view.phase === 'orbit' && <p className="tagline">{STRINGS.tagline}</p>}
+        {showList && (
+          <PlaceList
+            locations={LOCATIONS}
+            activeId={view.phase === 'orbit' ? null : view.id}
+            hoveredId={hoveredId}
+            onSelect={select}
+            onHover={setHoveredId}
+            focusId={view.phase === 'ascending' ? view.id : null}
+          />
+        )}
+      </header>
+      {webgl && view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
       {webgl && view.phase === 'surface' && <p className="surface-hint">{STRINGS.surfaceHint}</p>}
       {webgl && location && <TitleCard key={location.id} location={location} />}
       {location && view.phase === 'surface' && (

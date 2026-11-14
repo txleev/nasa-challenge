@@ -141,7 +141,7 @@ export function createAtmosphere(sun: SunUniform): Mesh {
 }
 
 /** Small deterministic PRNG so the sky looks the same on every load. */
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed
   return () => {
     a = (a + 0x6d2b79f5) | 0

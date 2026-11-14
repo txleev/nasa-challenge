@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { getLocation } from './data/locations'
+import { STRINGS } from './data/strings'
 import { formatCoords } from './lib/geo'
 import { hasWebGL } from './lib/webgl'
 
@@ -209,4 +210,16 @@ it('adds waypoints by clicking the ground, shows the route, and undoes or clears
   await userEvent.click(screen.getByRole('button', { name: 'ground click' }))
   await userEvent.click(back()!)
   expect(scene()).toHaveTextContent('idle 0')
+})
+
+it('names the app Submarsive with "mars" picked out', () => {
+  render(<App />)
+  const name = screen.getByRole('heading', { level: 1, name: 'Submarsive' })
+  expect(name.querySelector('.wordmark-mars')).toHaveTextContent(/^mars$/)
+})
+
+it('does not tell people to drag the planet when there is no 3D planet', () => {
+  vi.mocked(hasWebGL).mockReturnValue(false)
+  render(<App />)
+  expect(screen.queryByText(STRINGS.hint)).not.toBeInTheDocument()
 })
