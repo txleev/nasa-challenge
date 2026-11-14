@@ -36,7 +36,10 @@ The globe is procedural today. The goal is to wrap it in the real Mars map, make
 ## Decisions as made
 - Hybrid data, three sites, one fixed map per site, pan and zoom.
 - Elevation 2048 px 16-bit, imagery 4096 px greyscale tinted by a low-resolution colour layer. Builder's call to raise Olympus Mons elevation to 4096 if the budget allows.
-- Proposed regions (my call, adjustable): Jezero 80 km, Gale 200 km, Olympus Mons 700 km. Resulting imagery about 20, 49 and 171 m/px, zoom floors about 25, 60 and 215 km altitude (assuming a 45 degree field of view on a 1080 px screen, to be checked against the camera).
+- Proposed regions (my call, adjustable): Jezero 80 km, Gale 200 km, Olympus Mons 700 km. Resulting imagery about 20, 49 and 171 m/px. The camera's field of view is 40 degrees (checked in `MarsScene.ts`); on a 1080 px screen one pixel covers about 0.00067 times the camera distance, so the zoom floors are about 29, 72 and 254 km of camera distance, which is about 15, 38 and 132 km of height above the ground with the fixed tilted view. The usable zoom range below the starting view is therefore only about 3 times.
+- Pins stay on the globe at the Gazetteer position. Pins are hidden during descent and on the surface, so sampling elevation for them would have no visible effect, and it would force loading pack data at startup. Dropped from the approved plan.
+- Surface shading uses mesh normals. Normals from the height image (approved plan) are dropped for now: they need a float height texture and extra shader work. Revisit only if lighting looks flat in the browser check.
+- Pack heights are shipped as gzip-compressed 16-bit binary, not PNG: browser canvases decode 8-bit only, so a 16-bit PNG would lose precision.
 - Vertices stay on the sphere, which matters for Olympus Mons: its edge falls about 18 km below a flat plane, comparable to its 22 km height.
 - Photos carry baked shadows, so the sun lights them gently.
 
