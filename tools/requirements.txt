@@ -1,0 +1,5 @@
+# Build tools for the Mars site packs (Python 3.12). Install into the project .venv:
+#   .venv/bin/pip install -r tools/requirements.txt
+rasterio==1.5.2   # bundles GDAL 3.12; reads the remote GeoTIFFs by byte range
+numpy==2.5.4
+Pillow==13.0.0

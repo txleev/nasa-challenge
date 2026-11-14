@@ -3,3 +3,8 @@ dist
 .claude
 .superpowers
 .DS_Store
+.venv/
+tools/cache/
+__pycache__/
+*.tif
+.playwright-mcp/
