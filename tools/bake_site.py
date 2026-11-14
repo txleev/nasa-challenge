@@ -256,6 +256,21 @@ def stretch_to_uint8(grid: np.ndarray) -> np.ndarray:
     return np.clip(np.rint((fill_missing(grid) - lo) / (hi - lo) * 255), 0, 255).astype(np.uint8)
 
 
+def flatten_brightness(grid: np.ndarray, cells: int, strength: float) -> np.ndarray:
+    """
+    Even out large-scale brightness (mosaic seams, frames shot in different light) while keeping detail.
+    The low-frequency field is the grid averaged into cells x cells blocks and smoothly upsampled; `strength`
+    of it (relative to its median) is subtracted. strength 0 leaves the grid as it was.
+    """
+    if strength <= 0 or cells < 1:
+        return grid
+    filled = fill_missing(grid).astype(np.float32)
+    h, w = filled.shape
+    small = Image.fromarray(filled, "F").resize((cells, cells), Image.Resampling.BOX)
+    low = np.asarray(small.resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32)
+    return filled - strength * (low - np.median(low))
+
+
 def first_source(kind: str, sources: list[dict], bounds: dict, size: int, name: str):
     """Try each source in order. Returns (data, description) for the first that covers the region well enough."""
     problems = []
@@ -328,7 +343,12 @@ def bake_site(site_id: str) -> None:
     tint.save(folder / "tint.webp", "WEBP", quality=88, method=6)
 
     imagery, imagery_note = first_source("imagery", config["imagery"], bounds, image_size, f"{site_id}_imagery")
-    grey = np.asarray(imagery.convert("L")) if isinstance(imagery, Image.Image) else stretch_to_uint8(imagery)
+    if isinstance(imagery, Image.Image):
+        grey = np.asarray(imagery.convert("L"))
+    else:
+        if "flattenKm" in config:  # cells of about flattenKm across; their brightness differences are taken out
+            imagery = flatten_brightness(imagery, max(1, round(config["regionKm"] / config["flattenKm"])), 1.0)
+        grey = stretch_to_uint8(imagery)
     used = sum((folder / n).stat().st_size for n in ("height.bin.gz", "tint.webp")) + 2048  # 2 KB for meta.json
     quality = write_webp_within(folder / "image.webp", grey, BUDGET_BYTES - used)
 

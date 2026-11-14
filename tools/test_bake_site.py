@@ -159,3 +159,23 @@ class FirstSourceTest(unittest.TestCase):
         self.assertEqual(image, "image at zoom 5")
         self.assertEqual(calls, [6, 5])
         self.assertIn("zoom 5", note)
+
+
+class FlattenBrightnessTest(unittest.TestCase):
+    def test_evens_out_a_broad_brightness_ramp_and_keeps_fine_detail(self):
+        from tools.bake_site import flatten_brightness
+
+        size = 256
+        x = np.linspace(0, 1, size, dtype=np.float32)
+        ramp = np.tile(x * 1000, (size, 1))  # dark west, bright east, like a mosaic seam
+        detail = ((np.indices((size, size)).sum(axis=0) % 2) * 100).astype(np.float32)  # pixel checkerboard
+        out = flatten_brightness(ramp + detail, cells=8, strength=1.0)
+        west, east = out[:, : size // 4].mean(), out[:, -size // 4 :].mean()
+        self.assertLess(abs(east - west), 0.15 * 750)
+        self.assertGreater(np.abs(out[100, 101] - out[100, 100]), 80)
+
+    def test_strength_zero_changes_nothing(self):
+        from tools.bake_site import flatten_brightness
+
+        grid = np.random.default_rng(1).random((64, 64), dtype=np.float32)
+        np.testing.assert_allclose(flatten_brightness(grid, cells=4, strength=0.0), grid)

@@ -1,0 +1,25 @@
+{
+  "id": "jezero-ring2",
+  "region": {
+    "lat0": 18.466,
+    "lon0": 77.4295,
+    "latSpanDeg": 13.523122469528207,
+    "lonSpanDeg": 14.257200328072415
+  },
+  "heightSize": 1024,
+  "imageSize": 4096,
+  "heightMinM": -4844.0,
+  "heightMaxM": 1761.0,
+  "exaggeration": 4,
+  "encoding": "delta",
+  "sources": {
+    "elevation": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, baked at 781.2 m/px)",
+    "imagery": "MRO CTX mosaic MC13 (Robbins), 6 m (MC13_6mpp.16bit.tif, 6 m/px native, baked at 195.3 m/px, 0.6% no data filled)",
+    "tint": "Viking MDIM 2.1 colour mosaic (Trek zoom 6, 650 m/px native, baked at 3125.0 m/px)"
+  },
+  "attribution": [
+    "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
+    "Imagery: MRO CTX mosaic (Robbins 2023, NASA / MSSS); Viking MDIM 2.1 where it has gaps",
+    "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+  ]
+}
