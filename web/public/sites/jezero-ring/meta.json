@@ -3,23 +3,22 @@
   "region": {
     "lat0": 18.466,
     "lon0": 77.4295,
-    "latSpanDeg": 2.028468370429231,
-    "lonSpanDeg": 2.138580049210862
+    "latSpanDeg": 13.523122469528207,
+    "lonSpanDeg": 14.257200328072415
   },
   "heightSize": 512,
   "imageSize": 2048,
-  "heightMinM": -3469.0,
-  "heightMaxM": -433.0,
+  "heightMinM": -4785.0,
+  "heightMaxM": 1676.0,
   "exaggeration": 4,
   "encoding": "delta",
   "sources": {
-    "elevation": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, baked at 234.4 m/px)",
-    "imagery": "MRO CTX mosaic MC13 (Robbins), 100 m (MC13_100mpp.16bit.tif, 100 m/px native, baked at 58.6 m/px)",
-    "tint": "Viking MDIM 2.1 colour mosaic (Trek zoom 7, 325 m/px native, baked at 468.8 m/px)"
+    "elevation": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, baked at 1562.5 m/px)",
+    "imagery": "Viking MDIM 2.1 colour mosaic, greyscale (Trek zoom 7, 325 m/px native, baked at 390.6 m/px)",
+    "tint": "Viking MDIM 2.1 colour mosaic (Trek zoom 6, 650 m/px native, baked at 3125.0 m/px)"
   },
   "attribution": [
     "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
-    "Imagery: MRO CTX mosaic (Robbins 2023, NASA / MSSS)",
-    "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+    "Colour and photo: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
   ]
 }
