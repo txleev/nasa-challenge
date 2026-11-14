@@ -4,7 +4,12 @@ import App from './App'
 import { hasWebGL } from './lib/webgl'
 
 vi.mock('./components/MarsCanvas', () => ({
-  MarsCanvas: (props: { onFlightEnd: () => void }) => <button onClick={props.onFlightEnd}>finish flight</button>,
+  MarsCanvas: (props: { onFlightEnd: () => void; onUnavailable: () => void }) => (
+    <>
+      <button onClick={props.onFlightEnd}>finish flight</button>
+      <button onClick={props.onUnavailable}>scene failed</button>
+    </>
+  ),
 }))
 vi.mock('./lib/webgl', () => ({ hasWebGL: vi.fn(() => true) }))
 
@@ -65,6 +70,25 @@ it('without WebGL shows the alert, and the list and dossier still work', async (
   await userEvent.click(back()!)
   expect(list()).toBeInTheDocument()
   expect(dossier()).not.toBeInTheDocument()
+})
+
+it('without WebGL the notice and the title card share one container, so they flow instead of overlapping on phones', async () => {
+  vi.mocked(hasWebGL).mockReturnValue(false)
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
+  const stack = screen.getByRole('alert').parentElement!
+  expect(stack).toHaveClass('fallback-stack')
+  expect(stack).toContainElement(screen.getByRole('heading', { name: 'Jezero Crater' }))
+})
+
+it('falls back to the alert and list when the scene fails to start after the probe passed', async () => {
+  render(<App />)
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'scene failed' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('3D view unavailable.')
+  expect(screen.queryByRole('button', { name: 'finish flight' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /gale crater/i }))
+  expect(dossier()).toHaveAccessibleName(/gale crater/i)
 })
 
 it('moves keyboard focus to Back to orbit on descent, and to the place on return', async () => {

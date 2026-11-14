@@ -10,6 +10,8 @@ export interface MarsCanvasProps {
   onPick(id: string): void
   onHover(id: string | null): void
   onFlightEnd(): void
+  /** The probe passed but the scene could not start (for example context creation failed on the real canvas). */
+  onUnavailable(): void
 }
 
 type DevWindow = Window & { __mars?: MarsScene }
@@ -26,15 +28,22 @@ export function MarsCanvas(props: MarsCanvasProps) {
   const { view, hoveredId, reducedMotion } = props
 
   useEffect(() => {
-    const scene = new MarsScene(
-      canvasRef.current!,
-      {
-        onPick: (id) => latest.current.onPick(id),
-        onHover: (id) => latest.current.onHover(id),
-        onFlightEnd: () => latest.current.onFlightEnd(),
-      },
-      { reducedMotion: latest.current.reducedMotion },
-    )
+    let scene: MarsScene
+    try {
+      scene = new MarsScene(
+        canvasRef.current!,
+        {
+          onPick: (id) => latest.current.onPick(id),
+          onHover: (id) => latest.current.onHover(id),
+          onFlightEnd: () => latest.current.onFlightEnd(),
+        },
+        { reducedMotion: latest.current.reducedMotion },
+      )
+    } catch (error) {
+      console.error('The 3D scene could not start; showing the list instead.', error)
+      latest.current.onUnavailable()
+      return
+    }
     sceneRef.current = scene
     if (import.meta.env.DEV) (window as DevWindow).__mars = scene
     return () => {

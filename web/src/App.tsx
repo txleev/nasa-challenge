@@ -14,7 +14,7 @@ import { INITIAL_VIEW, viewReducer } from './lib/viewMachine'
 export default function App() {
   const [view, dispatch] = useReducer(viewReducer, INITIAL_VIEW)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
-  const [webgl] = useState(hasWebGL)
+  const [webgl, setWebgl] = useState(hasWebGL)
   const reducedMotion = useReducedMotion()
   const backRef = useRef<HTMLButtonElement>(null)
 
@@ -54,9 +54,14 @@ export default function App() {
           onPick={select}
           onHover={setHoveredId}
           onFlightEnd={() => dispatch({ type: 'flightDone' })}
+          onUnavailable={() => setWebgl(false)}
         />
       ) : (
-        <Fallback />
+        // On phones the notice and the title card stack in one flowing container so they cannot overlap.
+        <div className="fallback-stack">
+          <Fallback />
+          {location && <TitleCard key={location.id} location={location} />}
+        </div>
       )}
       <Letterbox closed={view.phase !== 'orbit'} />
       <p className="brand">{STRINGS.appName}</p>
@@ -71,7 +76,7 @@ export default function App() {
         />
       )}
       {view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
-      {location && <TitleCard key={location.id} location={location} />}
+      {webgl && location && <TitleCard key={location.id} location={location} />}
       {location && view.phase === 'surface' && <Dossier location={location} />}
       {showBack && (
         <button ref={backRef} type="button" className="back" onClick={() => dispatch({ type: 'back' })}>
