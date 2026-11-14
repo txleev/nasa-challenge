@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { Dossier } from './components/Dossier'
 import { Fallback } from './components/Fallback'
 import { Letterbox } from './components/Letterbox'
@@ -16,6 +16,7 @@ export default function App() {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [webgl] = useState(hasWebGL)
   const reducedMotion = useReducedMotion()
+  const backRef = useRef<HTMLButtonElement>(null)
 
   const select = (id: string) => {
     if (getLocation(id)) dispatch({ type: 'select', id })
@@ -33,6 +34,11 @@ export default function App() {
   useEffect(() => {
     if (!webgl && (view.phase === 'descending' || view.phase === 'ascending')) dispatch({ type: 'flightDone' })
   }, [webgl, view])
+
+  // The list unmounts on descent, so hand keyboard focus to the Back button.
+  useEffect(() => {
+    if (view.phase === 'descending') backRef.current?.focus()
+  }, [view])
 
   const location = view.phase === 'orbit' ? undefined : getLocation(view.id)
   const showList = view.phase === 'orbit' || view.phase === 'ascending'
@@ -61,13 +67,14 @@ export default function App() {
           hoveredId={hoveredId}
           onSelect={select}
           onHover={setHoveredId}
+          focusId={view.phase === 'ascending' ? view.id : null}
         />
       )}
       {view.phase === 'orbit' && <p className="hint">{STRINGS.hint}</p>}
       {location && <TitleCard key={location.id} location={location} />}
       {location && view.phase === 'surface' && <Dossier location={location} />}
       {showBack && (
-        <button type="button" className="back" onClick={() => dispatch({ type: 'back' })}>
+        <button ref={backRef} type="button" className="back" onClick={() => dispatch({ type: 'back' })}>
           {STRINGS.back}
         </button>
       )}

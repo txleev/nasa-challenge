@@ -66,3 +66,11 @@ it('without WebGL shows the alert, and the list and dossier still work', async (
   expect(list()).toBeInTheDocument()
   expect(dossier()).not.toBeInTheDocument()
 })
+
+it('moves keyboard focus to Back to orbit on descent, and to the place on return', async () => {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: /jezero crater/i }))
+  expect(back()).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.getByRole('button', { name: /jezero crater/i })).toHaveFocus()
+})

@@ -56,7 +56,7 @@ const profiles: Record<FeatureKind, (x: number, y: number, r: number) => number>
     return bowl + rim + peak
   },
   // Wide shallow depression.
-  basin: (_x, _y, r) => -Math.pow(1 - clamp01(r / 0.9), 2),
+  basin: (_x, _y, r) => -Math.pow(1 - clamp01((r / 0.9) ** 2), 2),
 }
 
 /**

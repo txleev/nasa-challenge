@@ -364,6 +364,8 @@ export class MarsScene {
     if (width === 0 || height === 0) return
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
+    // On a narrow screen zoom out so the whole planet still fits across the width.
+    this.camera.zoom = Math.min(1, this.camera.aspect * 0.93)
     this.camera.updateProjectionMatrix()
   }
 
