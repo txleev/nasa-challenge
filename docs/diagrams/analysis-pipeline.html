@@ -1,0 +1,189 @@
+<title>Trip Analysis Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Layout: slide diagram, input row on top (facts -> check -> rules), explain/check row in the middle, results at the bottom. Single dark look by choice (matches the app's dark theme). */
+  :root {
+    --bg: #15110f; --panel: #201a17; --line: #3d342e; --fg: #f2ebe4; --muted: #a99d92;
+    --rules: #e8763f; --llm: #8ea6ff; --guard: #4fc3a1; --fail: #ef6b5f;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --text: "Inter", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  html, body { background: var(--bg); color: var(--fg); }
+  body { padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); font-family: var(--text); }
+  .wrap { overflow-x: auto; }
+  svg.x { display: block; width: 100%; min-width: 1000px; max-width: 1600px; height: auto; margin: 0 auto; }
+  .ttl { font: 600 34px var(--display); fill: var(--fg); letter-spacing: -0.01em; }
+  .eyebrow { font: 600 12.5px var(--text); fill: var(--rules); letter-spacing: 0.14em; }
+  .sub { font: 400 15px var(--text); fill: var(--muted); }
+  .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+  .box.rules { stroke: var(--rules); stroke-width: 1.8; }
+  .box.llm { stroke: var(--llm); stroke-width: 1.8; }
+  .box.guard { stroke: var(--guard); stroke-width: 1.8; }
+  .box.dash { stroke-dasharray: 6 5; fill: none; }
+  .box.out { fill: #2a211c; stroke: var(--fg); stroke-width: 1.4; }
+  .h { font: 600 16px var(--display); fill: var(--fg); }
+  .t { font: 400 13.5px var(--text); fill: var(--fg); }
+  .m { font: 400 12.5px var(--text); fill: var(--muted); }
+  .file { font: 500 11.5px ui-monospace, "JetBrains Mono", monospace; fill: var(--muted); }
+  .tag { font: 600 10.5px var(--text); letter-spacing: 0.08em; }
+  .chip { fill: #2b2420; stroke: var(--line); }
+  .chip-t { font: 500 12px var(--text); fill: var(--fg); }
+  .band { font: 600 11px var(--text); }
+  .arrow { fill: none; stroke: var(--muted); stroke-width: 1.6; marker-end: url(#ah); }
+  .arrow.llm { stroke: var(--llm); marker-end: url(#ah-llm); }
+  .arrow.fail { stroke: var(--fail); marker-end: url(#ah-fail); }
+  .arrow.pass { stroke: var(--guard); marker-end: url(#ah-guard); }
+  .arrow.dashed { stroke-dasharray: 5 4; }
+  .lbl { font: 500 11.5px var(--text); fill: var(--muted); }
+  .lbl.fail { fill: var(--fail); } .lbl.pass { fill: var(--guard); } .lbl.llm { fill: var(--llm); }
+  .foot { fill: #241c18; stroke: var(--rules); stroke-width: 1.2; }
+  .foot-b { font: 600 15px var(--display); fill: var(--rules); }
+  .foot-t { font: 400 13.5px var(--text); fill: var(--fg); }
+</style>
+
+<div class="wrap">
+<svg class="x" id="diagram" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dt dd">
+  <title id="dt">Trip analysis pipeline</title>
+  <desc id="dd">Trip facts are checked, fixed rules decide score and verdict, a language model writes the explanation, and guardrails reject any text that does not match the data; failures fall back to a template written from the rules.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a99d92"/></marker>
+    <marker id="ah-llm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8ea6ff"/></marker>
+    <marker id="ah-fail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ef6b5f"/></marker>
+    <marker id="ah-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4fc3a1"/></marker>
+  </defs>
+  <rect width="1600" height="900" fill="#15110f"/>
+
+  <!-- Header -->
+  <text class="eyebrow" x="40" y="50">APPENDIX B · TRIP ANALYSIS</text>
+  <text class="ttl" x="40" y="90">How a trip gets its verdict</text>
+  <text class="sub" x="40" y="118">Fixed rules decide. A language model only explains, and guardrails check every word it writes before a manager sees it.</text>
+  <g transform="translate(1250 72)">
+    <rect x="0" y="-10" width="12" height="12" rx="2" fill="none" stroke="#e8763f" stroke-width="2"/><text class="lbl" x="18" y="0">Fixed rules</text>
+    <rect x="100" y="-10" width="12" height="12" rx="2" fill="none" stroke="#8ea6ff" stroke-width="2"/><text class="lbl" x="118" y="0">Language model</text>
+    <rect x="232" y="-10" width="12" height="12" rx="2" fill="none" stroke="#4fc3a1" stroke-width="2"/><text class="lbl" x="250" y="0">Checks</text>
+  </g>
+
+  <!-- Row 1: in -> check -> rules -->
+  <rect class="box" x="40" y="170" width="260" height="120" rx="8"/>
+  <text class="h" x="58" y="197">Trip facts</text>
+  <text class="t" x="58" y="221">Measured in the browser</text>
+  <text class="m" x="58" y="241">from map tiles (Appendix A)</text>
+  <text class="file" x="58" y="272">POST /api/analyze</text>
+
+  <path class="arrow" d="M300 230 H353"/>
+  <rect class="box" x="360" y="170" width="280" height="200" rx="8"/>
+  <text class="h" x="378" y="197">Input check</text>
+  <text class="file" x="622" y="197" text-anchor="end">server.py</text>
+  <text class="t" x="378" y="224">Strict schema, value ranges</text>
+  <text class="t" x="378" y="248">Rejects payloads over 64 KB</text>
+  <text class="t" x="378" y="272">Same trip → cached answer</text>
+  <text class="t" x="378" y="296">At most 60 AI calls per hour</text>
+  <text class="m" x="378" y="326">The API key stays on the server,</text>
+  <text class="m" x="378" y="345">never in the browser.</text>
+
+  <path class="arrow" d="M640 270 H693"/>
+  <rect class="box rules" x="700" y="170" width="860" height="200" rx="8"/>
+  <text class="h" x="720" y="197">Rules decide</text>
+  <text class="tag" x="828" y="196" fill="#e8763f">DETERMINISTIC · UNIT-TESTED</text>
+  <text class="file" x="1542" y="197" text-anchor="end">rules.py</text>
+  <text class="m" x="720" y="222">Six risks, each given a band from fixed thresholds:</text>
+  <g>
+    <rect class="chip" x="1060" y="208" width="96" height="24" rx="12"/><text class="chip-t" x="1108" y="224" text-anchor="middle">Steep ground</text>
+    <rect class="chip" x="1162" y="208" width="94" height="24" rx="12"/><text class="chip-t" x="1209" y="224" text-anchor="middle">Time outside</text>
+    <rect class="chip" x="1262" y="208" width="78" height="24" rx="12"/><text class="chip-t" x="1301" y="224" text-anchor="middle">Radiation</text>
+    <rect class="chip" x="1346" y="208" width="84" height="24" rx="12"/><text class="chip-t" x="1388" y="224" text-anchor="middle">Data detail</text>
+    <rect class="chip" x="1436" y="208" width="58" height="24" rx="12"/><text class="chip-t" x="1465" y="224" text-anchor="middle">Nights</text>
+    <rect class="chip" x="1500" y="208" width="48" height="24" rx="12"/><text class="chip-t" x="1524" y="224" text-anchor="middle">Dust</text>
+  </g>
+  <!-- score / verdict two columns -->
+  <line x1="720" y1="246" x2="1542" y2="246" stroke="#3d342e"/>
+  <text class="tag" x="720" y="268" fill="#a99d92">SCORE</text>
+  <text class="t" x="720" y="290">100 − 15 for each Medium − 35 for each High</text>
+  <text class="t" x="720" y="312">A leg with no safe path caps it at 20</text>
+  <text class="t" x="720" y="334">Top 3 factors = the ones that cost the most points</text>
+  <text class="tag" x="1140" y="268" fill="#a99d92">VERDICT</text>
+  <text class="band" x="1140" y="290" fill="#ef6b5f">NO-GO</text><text class="t" x="1196" y="290">steep ground is High</text>
+  <text class="band" x="1140" y="312" fill="#e8b44a">CAUTION</text><text class="t" x="1206" y="312">any High, or score below 70</text>
+  <text class="band" x="1140" y="334" fill="#4fc3a1">GO</text><text class="t" x="1166" y="334">everything else</text>
+  <text class="m" x="720" y="358">Dose: Curiosity RAD 0.64 mSv/sol (Hassler et al. 2014) · career limit 600 mSv (NASA-STD-3001)</text>
+
+  <!-- offline fallback -->
+  <path class="arrow dashed" d="M170 290 V393"/>
+  <text class="lbl" x="178" y="346">server offline</text>
+  <rect class="box dash" x="40" y="400" width="260" height="110" rx="8"/>
+  <text class="h" x="58" y="427">Offline fallback</text>
+  <text class="t" x="58" y="451">The same rules run in the</text>
+  <text class="t" x="58" y="470">browser, same thresholds</text>
+  <text class="file" x="58" y="494">localAnalysis.ts</text>
+
+  <!-- rules -> LLM, rules -> guardrails -->
+  <path class="arrow" d="M760 370 V408 H560 V443"/>
+  <text class="lbl" x="660" y="400" text-anchor="middle">score, verdict, bands as fixed facts</text>
+  <path class="arrow dashed" d="M1490 370 V443"/>
+  <text class="lbl" x="1480" y="412" text-anchor="end">checked against</text>
+
+  <!-- Row 2: LLM + guardrails -->
+  <rect class="box llm" x="360" y="450" width="400" height="220" rx="8"/>
+  <text class="h" x="378" y="477">LLM explains</text>
+  <text class="file" x="742" y="477" text-anchor="end">narrate.py</text>
+  <text class="t" x="378" y="503">Writes the plain-words explanation as strict JSON.</text>
+  <text class="t" x="378" y="523">Never sets a number, band or verdict.</text>
+  <text class="m" x="378" y="545">Trip notes are context, not instructions.</text>
+  <text class="m" x="378" y="572">Tried in order, next one on failure:</text>
+  <rect class="chip" x="378" y="582" width="364" height="24" rx="12"/><text class="chip-t" x="392" y="598">1   Local model (LM Studio)</text>
+  <rect class="chip" x="378" y="611" width="364" height="24" rx="12"/><text class="chip-t" x="392" y="627">2   OpenRouter free models</text>
+  <rect class="chip" x="378" y="640" width="364" height="24" rx="12"/><text class="chip-t" x="392" y="656">3   Claude (Anthropic API)</text>
+
+  <path class="arrow llm" d="M760 520 H893"/>
+  <text class="lbl llm" x="828" y="510" text-anchor="middle">draft</text>
+  <path class="arrow fail" d="M900 610 H767"/>
+  <text class="lbl fail" x="833" y="598" text-anchor="middle">fail → retry once</text>
+  <text class="lbl fail" x="833" y="628" text-anchor="middle">with the problems</text>
+
+  <rect class="box guard" x="900" y="450" width="660" height="220" rx="8"/>
+  <text class="h" x="918" y="477">Guardrails check</text>
+  <text class="file" x="1542" y="477" text-anchor="end">guardrails.py</text>
+  <g fill="none" stroke="#4fc3a1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M919 501l4 4 7-8"/><path d="M919 531l4 4 7-8"/><path d="M919 561l4 4 7-8"/>
+    <path d="M1229 501l4 4 7-8"/><path d="M1229 531l4 4 7-8"/><path d="M1229 561l4 4 7-8"/>
+  </g>
+  <text class="t" x="938" y="506">Every number must exist in the data</text>
+  <text class="t" x="938" y="536">Verdict must equal the rules' verdict</text>
+  <text class="t" x="938" y="566">No success probabilities or odds</text>
+  <text class="t" x="1248" y="506">Every risk factor covered, none invented</text>
+  <text class="t" x="1248" y="536">No links</text>
+  <text class="t" x="1248" y="566">Length limits on every field</text>
+  <line x1="918" y1="590" x2="1542" y2="590" stroke="#3d342e"/>
+  <text class="m" x="918" y="614">Numbers typed in trip notes do not count as data.</text>
+  <text class="m" x="918" y="636">Rejected text never reaches the screen; the reasons are logged.</text>
+
+  <!-- Row 3: results -->
+  <path class="arrow" d="M460 670 V733"/>
+  <text class="lbl" x="468" y="706">no model answers</text>
+  <path class="arrow fail" d="M960 670 V700 H680 V733"/>
+  <text class="lbl fail" x="690" y="692">fails twice</text>
+  <path class="arrow pass" d="M1400 670 V733"/>
+  <text class="lbl pass" x="1408" y="706">pass</text>
+  <path class="arrow dashed" d="M170 510 V780 H353"/>
+  <text class="lbl" x="178" y="770">template text</text>
+
+  <rect class="box" x="360" y="740" width="400" height="80" rx="8"/>
+  <text class="h" x="378" y="766">Template text</text>
+  <text class="t" x="378" y="790">Written from the rule results,</text>
+  <text class="t" x="378" y="808">so the screen is never empty</text>
+  <path class="arrow" d="M760 780 H893"/>
+  <text class="lbl" x="828" y="770" text-anchor="middle">labelled template</text>
+
+  <rect class="box out" x="900" y="740" width="660" height="80" rx="8"/>
+  <text class="h" x="918" y="766">Manager sees</text>
+  <text class="t" x="918" y="790">Score 0–100 · GO / CAUTION / NO-GO · top 3 factors · data confidence</text>
+  <text class="t" x="918" y="808">Explanation, labelled AI or template</text>
+
+  <!-- Principle -->
+  <rect class="foot" x="40" y="840" width="1520" height="48" rx="8"/>
+  <text x="60" y="869"><tspan class="foot-b">The model never decides.</tspan><tspan class="foot-t" dx="12">Rules set the score, verdict and every band; the LLM explains them. No success probabilities are shown: no outcome data exists.</tspan></text>
+</svg>
+</div>
