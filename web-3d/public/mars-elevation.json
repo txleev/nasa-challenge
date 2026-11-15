@@ -1,0 +1,9 @@
+{
+  "width": 1440,
+  "height": 720,
+  "heightMinM": -7851.0,
+  "heightMaxM": 21023.0,
+  "encoding": "delta",
+  "source": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, averaged to 0.25 degrees)",
+  "attribution": "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)"
+}

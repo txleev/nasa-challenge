@@ -1,0 +1,17 @@
+- main [ref=f3e3]:
+  - img "Interactive 3D globe of Mars" [ref=f3e4]
+  - paragraph [ref=f3e5]: Areography
+  - generic [ref=f3e21]:
+    - heading "Jezero Crater" [level=2] [ref=f3e22]
+    - paragraph [ref=f3e23]: 18.40° N, 77.50° E
+  - complementary "Jezero Crater details" [ref=f3e25]:
+    - paragraph [ref=f3e26]: An ancient lake bed with a river delta.
+    - heading "Key facts" [level=3] [ref=f3e27]
+    - generic [ref=f3e28]:
+      - generic [ref=f3e29]:
+        - term [ref=f3e30]: Diameter
+        - definition [ref=f3e31]: About 45 km
+      - generic [ref=f3e32]:
+        - term [ref=f3e33]: Visit
+        - definition [ref=f3e34]: Perseverance landed here in February 2021
+  - button "Back to orbit" [ref=f3e24] [cursor=pointer]

@@ -13,3 +13,10 @@ tiles/tmp/
 *.img
 web/dist/
 tiles/certs/
+# from feat/real-mars-data
+node_modules
+dist
+.superpowers
+.DS_Store
+tools/cache/
+.playwright-mcp/

@@ -1,0 +1,18 @@
+[     859ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=4fa668d5:15802
+[     975ms] [ERROR] THREE.WebGLRenderer: Cannot read properties of null (reading 'precision') @ http://localhost:5173/@vite/client:364
+[     990ms] TypeError: Cannot read properties of null (reading 'precision')
+    at getMaxPrecision (http://localhost:5173/node_modules/.vite/deps/three.module-Dl--ppud.js?v=8bef38a3:43612:68)
+    at new WebGLCapabilities (http://localhost:5173/node_modules/.vite/deps/three.module-Dl--ppud.js?v=8bef38a3:43621:23)
+    at initGLContext (http://localhost:5173/node_modules/.vite/deps/three.module-Dl--ppud.js?v=8bef38a3:51499:19)
+    at new WebGLRenderer (http://localhost:5173/node_modules/.vite/deps/three.module-Dl--ppud.js?v=8bef38a3:51487:4)
+    at new MarsScene (http://localhost:5173/src/engine/MarsScene.ts:22:19)
+    at http://localhost:5173/src/components/MarsCanvas.tsx:10:17
+    at Object.react_stack_bottom_frame (http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=4fa668d5:14175:13)
+    at runWithFiberInDEV (http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=4fa668d5:941:66)
+    at commitHookEffectListMount (http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=4fa668d5:6898:153)
+    at commitHookPassiveMountEffects (http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=4fa668d5:6933:55)
+[     991ms] [WARNING] %s
+
+%s
+ An error occurred in the <MarsCanvas> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries. @ http://localhost:5173/@vite/client:364

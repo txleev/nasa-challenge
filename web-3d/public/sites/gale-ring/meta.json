@@ -1,0 +1,24 @@
+{
+  "id": "gale-ring",
+  "region": {
+    "lat0": -5.3672,
+    "lon0": 137.811,
+    "latSpanDeg": 13.523122469528207,
+    "lonSpanDeg": 13.58267331740513
+  },
+  "heightSize": 512,
+  "imageSize": 2048,
+  "heightMinM": -4545.0,
+  "heightMaxM": 2996.0,
+  "exaggeration": 3,
+  "encoding": "delta",
+  "sources": {
+    "elevation": "HRSC-MOLA blended DEM, global, v2 (Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif, 200 m/px native, baked at 1562.5 m/px)",
+    "imagery": "Viking MDIM 2.1 colour mosaic, greyscale (Trek zoom 6, 650 m/px native, baked at 390.6 m/px)",
+    "tint": "Viking MDIM 2.1 colour mosaic (Trek zoom 5, 1300 m/px native, baked at 3125.0 m/px)"
+  },
+  "attribution": [
+    "Elevation: HRSC-MOLA blended DEM (DLR / ESA / NASA MOLA team / USGS Astrogeology)",
+    "Colour and photo: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+  ]
+}

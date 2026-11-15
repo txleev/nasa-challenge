@@ -1,0 +1,24 @@
+{
+  "id": "jezero",
+  "region": {
+    "lat0": 18.466,
+    "lon0": 77.4295,
+    "latSpanDeg": 0.5071170926073078,
+    "lonSpanDeg": 0.5346450123027155
+  },
+  "heightSize": 2048,
+  "imageSize": 4096,
+  "heightMinM": -2710.6904296875,
+  "heightMaxM": -1515.6314697265625,
+  "exaggeration": 4,
+  "encoding": "delta",
+  "sources": {
+    "elevation": "Mars 2020 terrain-relative-navigation CTX DTM, 20 m (JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif, 20 m/px native, baked at 14.6 m/px)",
+    "imagery": "Mars 2020 terrain-relative-navigation CTX orthomosaic, 6 m (JEZ_ctx_B_soc_008_orthoMosaic_6m_Eqc_latTs0_lon0.tif, 6 m/px native, baked at 7.3 m/px)",
+    "tint": "Viking MDIM 2.1 colour mosaic (Trek zoom 7, 325 m/px native, baked at 117.2 m/px)"
+  },
+  "attribution": [
+    "Elevation and imagery: Mars 2020 terrain-relative-navigation CTX products (USGS Astrogeology / NASA / MSSS)",
+    "Colour: Viking MDIM 2.1 (NASA / USGS), via NASA Trek"
+  ]
+}

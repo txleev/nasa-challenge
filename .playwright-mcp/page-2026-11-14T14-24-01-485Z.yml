@@ -1,0 +1,18 @@
+- main [ref=f6e3]:
+  - img "Interactive 3D globe of Mars" [ref=f6e4]
+  - paragraph [ref=f6e5]: Areography
+  - navigation "Places on Mars" [ref=f6e6]:
+    - list [ref=f6e7]:
+      - listitem [ref=f6e8]:
+        - button "Olympus Mons" [ref=f6e9] [cursor=pointer]
+      - listitem [ref=f6e10]:
+        - button "Valles Marineris" [ref=f6e11] [cursor=pointer]
+      - listitem [ref=f6e12]:
+        - button "Jezero Crater" [ref=f6e13] [cursor=pointer]
+      - listitem [ref=f6e14]:
+        - button "Gale Crater" [ref=f6e15] [cursor=pointer]
+      - listitem [ref=f6e16]:
+        - button "Hellas Planitia" [ref=f6e17] [cursor=pointer]
+      - listitem [ref=f6e18]:
+        - button "Elysium Mons" [ref=f6e19] [cursor=pointer]
+  - paragraph [ref=f6e20]: Drag to turn. Pick a place.

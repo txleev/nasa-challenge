@@ -1,0 +1,197 @@
+{
+  "generated": "2026-11-14T18:47:56.830Z",
+  "units": "x = km east, y = km south of the frame origin (plate carrée at latRef); elevation = metres above the MOLA areoid",
+  "frame": {
+    "latN": 24.4,
+    "latS": 12.4,
+    "lonW": 71.2,
+    "lonE": 83.8,
+    "latRef": 18.4,
+    "kmPerDegLat": 59.274697523306216,
+    "kmPerDegLon": 56.24433857734872,
+    "width_km": 708.6786660745936,
+    "height_km": 711.2963702796745,
+    "mars_radius_m": 3396190
+  },
+  "levels": {
+    "outer": {
+      "x0": 0,
+      "y0": 0,
+      "cell": 1.5,
+      "nx": 473,
+      "ny": 475,
+      "file": "outer_dem.f32",
+      "source": "HRSC–MOLA DEM (1.5 km average)",
+      "image": {
+        "file": "outer.jpg",
+        "x0": 0,
+        "y0": 0,
+        "x1": 708.6786660745936,
+        "y1": 711.2963702796745
+      },
+      "bbox": {
+        "latN": 24.4,
+        "latS": 12.4,
+        "lonW": 71.2,
+        "lonE": 83.8
+      }
+    },
+    "wide": {
+      "x0": 294.720334145307,
+      "y0": 295.18799366606476,
+      "cell": 0.2,
+      "nx": 602,
+      "ny": 605,
+      "file": "wide_dem.f32",
+      "source": "HRSC–MOLA DEM 200 m",
+      "image": {
+        "file": "wide.jpg",
+        "x0": 294.720334145307,
+        "y0": 295.18799366606476,
+        "x1": 415.0832187008333,
+        "y1": 416.1083766136096
+      },
+      "bbox": {
+        "latN": 19.42,
+        "latS": 17.38,
+        "lonW": 76.44,
+        "lonE": 78.58
+      }
+    },
+    "region": {
+      "x0": 335.2993699278663,
+      "y0": 336.6694793806717,
+      "cell": 0.05,
+      "nx": 604,
+      "ny": 603,
+      "file": "region_dem.f32",
+      "source": "CTX DTM 20 m",
+      "image": {
+        "file": "region.jpg",
+        "x0": 335.2993699278663,
+        "y0": 336.6694793806717,
+        "x1": 365.47362709816235,
+        "y1": 366.78947938067176
+      },
+      "bbox": {
+        "lonW": 77.16147769551515,
+        "lonE": 77.69796293000323,
+        "latN": 18.720182245581316,
+        "latS": 18.212039627254885
+      }
+    },
+    "core": {
+      "x0": 338.7606315899511,
+      "y0": 348.5352214370405,
+      "cell": 0.01,
+      "nx": 1446,
+      "ny": 712,
+      "file": "core_dem.f32",
+      "source": "HiRISE DTM 1 m",
+      "image": {
+        "file": "core.jpg",
+        "x0": 338.7606315899511,
+        "y0": 348.5352214370405,
+        "x1": 353.21444626575004,
+        "y1": 355.6481851398373
+      },
+      "bbox": {
+        "lonW": 77.2230174299957,
+        "lonE": 77.48,
+        "latN": 18.52,
+        "latS": 18.4
+      },
+      "tiles": {
+        "dir": "tiles/core",
+        "px": 512,
+        "km": 0.512,
+        "x0": 338.7606315899511,
+        "y0": 348.5352214370405,
+        "nx": 29,
+        "ny": 14
+      }
+    }
+  },
+  "imageNote": "CTX (Robbins global mosaic) and HiRISE luminance with a Mars colour ramp — not true colour",
+  "suit": {
+    "maxWalkSlopeDeg": 20,
+    "noGoSlopeDeg": 30,
+    "evaMaxHours": 6
+  },
+  "landing": {
+    "name": "Octavia E. Butler Landing",
+    "lon": 77.4509,
+    "lat": 18.4447,
+    "date": "2021-02-18T20:43:49Z"
+  },
+  "checks": {
+    "hrscVsCtxDtm": {
+      "shiftEastM": 100,
+      "shiftSouthM": 100,
+      "medianOffsetM": 0.7,
+      "meanAbsDiffM": 12.9,
+      "samples": 1600
+    },
+    "hiriseGapsFilledFromCtxPct": 10.1,
+    "robbinsCtxVsTrn": {
+      "shiftEastM": -120,
+      "shiftSouthM": 162,
+      "matches": 5,
+      "scores": [
+        0.87,
+        0.9,
+        0.73,
+        0.91,
+        0.89
+      ]
+    },
+    "hiriseToCtxToneFit": {
+      "gain": 19.598,
+      "r": 0.83,
+      "samples": 7188
+    },
+    "roverElevationVsDem": {
+      "waypoints": 708,
+      "medianDiffM": 0,
+      "medianAbsDiffM": 0.1
+    }
+  },
+  "sources": {
+    "hiriseDtm": {
+      "title": "HiRISE DTM 1 m — USGS Astrogeology, Mars 2020 TRN",
+      "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/HiRISE/JEZ_hirise_soc_006_DTM_MOLAtopography_DeltaGeoid_1m_Eqc_latTs0_lon0_blend40.tif"
+    },
+    "hiriseOrtho": {
+      "title": "HiRISE orthomosaic 25 cm — USGS Astrogeology, Mars 2020 TRN",
+      "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/HiRISE/JEZ_hirise_soc_006_orthoMosaic_25cm_Eqc_latTs0_lon0_first.tif"
+    },
+    "ctxDtm": {
+      "title": "CTX DTM 20 m — USGS Astrogeology, Mars 2020 TRN",
+      "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/CTX/JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif"
+    },
+    "robbins": {
+      "title": "Global CTX mosaic 6 m (Robbins et al. 2023) — USGS Astrogeology",
+      "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/Mars_MRO_CTX_Equi_Mosaics_Robbins/6mpp/MC13_6mpp.16bit.tif"
+    },
+    "hrscMola": {
+      "title": "HRSC–MOLA blended DEM 200 m v2 (Fergason et al. 2018) — USGS Astrogeology",
+      "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/HRSC_MOLA_Blend/Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif"
+    },
+    "traverse": {
+      "title": "Perseverance traverse — NASA/JPL MMGIS",
+      "url": "https://mars.nasa.gov/mmgis-maps/M20/Layers/json/M20_traverse.json"
+    },
+    "waypoints": {
+      "title": "Perseverance waypoints — NASA/JPL MMGIS",
+      "url": "https://mars.nasa.gov/mmgis-maps/M20/Layers/json/M20_waypoints.json"
+    },
+    "nomenclature": {
+      "title": "Gazetteer of Planetary Nomenclature — IAU / USGS",
+      "url": "https://planetarynames.wr.usgs.gov/shapefiles/MARS_nomenclature_center_pts.zip"
+    },
+    "donki": {
+      "title": "DONKI space weather — NASA GSFC CCMC",
+      "url": "https://ccmc.gsfc.nasa.gov/DONKI-API/get"
+    }
+  }
+}

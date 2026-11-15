@@ -1,0 +1,41 @@
+:root {
+  --abyss: #060913; /* space, page background */
+  --haze: #111a2e; /* panels, laid over the scene with some transparency */
+  --frost: #e8edf5; /* primary text */
+  --dust: #d4a27a; /* numbers and secondary text: ochre, like the dust it describes */
+  --regolith: #a8482f; /* planet surface only */
+  --halo: #9cc3ec; /* sunset blue (Martian sunsets are blue): the "mars" in the name, active states, focus, routes */
+
+  /* Older names, kept so nothing that still uses them breaks. */
+  --twilight: var(--abyss);
+  --basalt: var(--haze);
+
+  --panel: color-mix(in srgb, var(--haze) 72%, transparent);
+  --hairline: color-mix(in srgb, var(--frost) 14%, transparent);
+  --radius: 1rem;
+
+  --font-display: 'Unbounded Variable', 'Unbounded', system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--abyss);
+  color: var(--frost);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow: hidden;
+}
