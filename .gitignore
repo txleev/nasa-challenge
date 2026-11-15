@@ -8,3 +8,4 @@ tools/cache/
 __pycache__/
 *.tif
 .playwright-mcp/
+.data/
