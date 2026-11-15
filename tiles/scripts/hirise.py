@@ -4,7 +4,7 @@ regions.json "hirise": {"focus": [w, s, e, n], "count": 2, "ids": ["ESP_..._RED"
   ids    explicit RDR products (optional). Otherwise the best `count` RED images are picked via ODE:
          those that cover the focus centre first, then lowest emission angle (least oblique), then newest.
 Files: hirise.lpl.arizona.edu/PDS/RDR (map-projected JP2, ~0.5-2.5 GB each), downloaded one at a time.
-Updates web/public/data/regions.generated.json with hiriseUrl / hiriseBbox.
+Updates pipeline_web/public/data/regions.generated.json with hiriseUrl / hiriseBbox.
 """
 import json, os, subprocess, sys
 from pathlib import Path

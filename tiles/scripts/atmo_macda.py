@@ -9,7 +9,7 @@ For Mars year MACDA_MY (default 34) and each of 12 seasons (Ls 15, 45, ... 345):
   - convert universal -> local time per longitude (LT = UT + lon/15 h), interpolating between the 2-hour samples;
   - heights above the surface from the hypsometric equation on sigma levels (p = psurf * sigma) with the model
     temperatures, then linear interpolation to ALT_KM.
-Output web/public/data/atmo/mcd/{var}/{alt}.bin: 144 frames (season-major, 12 local times each), + index.json.
+Output pipeline_web/public/data/atmo/mcd/{var}/{alt}.bin: 144 frames (season-major, 12 local times each), + index.json.
 """
 import json, os, re, sys, time, urllib.request
 from pathlib import Path

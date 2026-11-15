@@ -14,7 +14,7 @@ description: What judges need, deploy steps and submission fields for NASA Space
 
 ## Deploy
 1. `make process SITE=<each site>` → commit only small files in `data/processed/`.
-2. `cd web && npm run build` → static `web/dist/` (serve `data/processed/` alongside).
+2. `cd pipeline_web && npm run build` → static `pipeline_web/dist/` (serve `data/processed/` alongside).
 3. Host static (GitHub Pages / Netlify). Check in a fresh browser (Claude in Chrome): tiles, CORS, paths, print view.
 
 ## Submission fields

@@ -6,7 +6,7 @@ columns t_utc, alt [km], lst [h], long [deg E 0-360], lat, sza, species, abundan
 We take the inbound leg (quality I*), bin to ALT_STEP km, and put the point at periapsis (lowest altitude).
 
 NGIMS_MONTHS (default: May-Aug 2018, around the global dust storm), every NGIMS_EVERY-th orbit file.
-Outputs web/public/data/atmo/ngims/points.geojson + profiles.json {id: {alt, CO2, O, N2, Ar}} (cm^-3).
+Outputs pipeline_web/public/data/atmo/ngims/points.geojson + profiles.json {id: {alt, CO2, O, N2, Ar}} (cm^-3).
 """
 import csv
 import io

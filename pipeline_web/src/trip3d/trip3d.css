@@ -1,0 +1,13 @@
+/* Tokens the terrain scene's own stylesheet (TerrainMap.css, from frontend/) expects. Scoped to the 3D trip view. */
+.trip3d {
+  --c-surface-2: #f7f4f1;
+  --c-border: #cfc8c1;
+  --c-ink: #2b2724;
+  --c-text-2: #5e5752;
+  --c-muted: #7a716a;
+  --c-accent: #d9643a;
+  --c-danger: #e0534a;
+  --radius-sm: 10px;
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+.trip3d .map-panel { color: var(--c-ink); }

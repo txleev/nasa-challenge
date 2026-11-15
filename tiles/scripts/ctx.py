@@ -1,6 +1,6 @@
 """Murray Lab Global CTX Mosaic v01 (5 m/px) for regions.json only -> out/ctx-<id>.pmtiles (z7-14).
 
-Also writes web/public/data/regions.generated.json for the client (always, even if CTX fails).
+Also writes pipeline_web/public/data/regions.generated.json for the client (always, even if CTX fails).
 Downloads one 4x4 deg tile at a time (Murray Lab asks for this) and skips files that exist.
 
 Env:

@@ -1,6 +1,6 @@
 ---
 name: data-contract
-description: JSON schemas for every file in data/processed/ consumed by web/. Read before writing or reading any pipeline output. The ONLY shared interface; change only with the team's agreement.
+description: JSON schemas for every file in data/processed/ consumed by pipeline_web/. Read before writing or reading any pipeline output. The ONLY shared interface; change only with the team's agreement.
 ---
 # Data contract (all under `data/processed/`; lon -180..180, lat planetocentric)
 Common: `confidence` ∈ "High" | "Medium" | "Low"; every number has a `unit` + `source`. Per-site files live under `<site>/`.

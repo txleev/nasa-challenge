@@ -1,11 +1,11 @@
 # Mars basemap tile pipeline
 
-Turns open NASA / USGS / ESA rasters into static **PMTiles** for the MapLibre map in `web/`.
+Turns open NASA / USGS / ESA rasters into static **PMTiles** for the MapLibre map in `pipeline_web/`.
 Everything runs in the `mars-tiles` Docker image (GDAL 3.10 + numpy + pmtiles 1.31.2). You only need Docker and make on the host.
 
 ```
 make -C tiles quickstart   # coarse prototype, no big downloads
-make -C tiles labels       # nomenclature -> web/public/data/nomenclature.geojson
+make -C tiles labels       # nomenclature -> pipeline_web/public/data/nomenclature.geojson
 make -C tiles dem viking   # full global layers
 make -C tiles hrsc         # 50 m HRSC terrain per region (feeds dem/quickstart as z9-10 tiles)
 make -C tiles hidtm        # 1 m HiRISE DTMs per focus box (feeds dem/quickstart as z11-15 tiles); rebuild the DEM after
@@ -30,7 +30,7 @@ Outside them the client caps zoom at 7 (`OUTSIDE_MAX_ZOOM`); when a region is in
 | 13–18 | HiRISE 25 cm in each region's focus box | HiRISE DTM, overzoomed past 15 |
 
 All terrain sits in **one** `dem.pmtiles` because MapLibre allows a single terrain source. MapLibre would draw a missing
-terrain tile at 0 m, so the client reads it through `marsdem://` (`web/src/map/demProtocol.ts`), which builds any missing
+terrain tile at 0 m, so the client reads it through `marsdem://` (`pipeline_web/src/map/demProtocol.ts`), which builds any missing
 tile from its nearest ancestor (decode to metres → bilinear → re-encode). Terrain is continuous everywhere.
 Heights are relative to the MOLA areoid in every source. The HRSC DA4 and HMC-30 da5 products are areoid-referenced too.
 
@@ -51,7 +51,7 @@ Compared with rio-rgbify (0.1 m PNG, which resamples already-encoded values), th
 |---|---|---|---|---|---|---|
 | quickstart DEM | HRSC-MOLA blend via `/vsicurl` overviews, 2 km | `dem-qs.pmtiles` | 0–6 (512 px) | **453 MB** (measured) | ~6 min warp + ~3 min tiles (measured) | ~1 GB |
 | quickstart Viking | Viking MDIM 2.1 via Trek WMTS, ~5 km | `viking-qs.pmtiles` | 0–4 | **2 MB** (measured) | ~1 min (measured) | <100 MB |
-| labels | IAU nomenclature shapefile (5 MB) | `web/public/data/nomenclature.geojson` | – | 484 KB, 2055 names (measured) | <1 min | small |
+| labels | IAU nomenclature shapefile (5 MB) | `pipeline_web/public/data/nomenclature.geojson` | – | 484 KB, 2055 names (measured) | <1 min | small |
 | hrsc | DLR HMC-30 window (Jezero), PDS DA4 strips (others, 13 MB to 320 MB each) | `tmp/hrsc-<id>_merc.tif` | 9–10 inside regions | ~1 GB of downloads | 5–20 min | ~3 GB |
 | dem | 11.4 GB GeoTIFF + HRSC regions | `dem.pmtiles` | 0–8 global, 9–10 regions | est. 6–9 GB | est. 3–6 h | ~45 GB |
 | hirise | 2 RED RDR JP2s per region (0.5–2.5 GB each) | `hirise-<id>.pmtiles` | 13–18 in focus box | est. 0.2–1 GB per region | est. 15–40 min per region | ~10 GB per region |
@@ -86,4 +86,4 @@ Plan for **≥150 GB free disk** to run `make all` with the starter regions.
 - Nomenclature: IAU / USGS, public domain.
 - HRSC DTMs: ESA/DLR/FU Berlin. HMC-30: Gwinner et al. (2016). Level-4 DTMs via the NASA PDS Geosciences Node. Product search uses the PDS ODE REST API.
 - HiRISE: NASA/JPL/University of Arizona.
-- Label glyphs (`web/public/fonts`): Noto Sans, SIL OFL, from protomaps/basemaps-assets.
+- Label glyphs (`pipeline_web/public/fonts`): Noto Sans, SIL OFL, from protomaps/basemaps-assets.

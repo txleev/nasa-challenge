@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# IAU/USGS Gazetteer of Planetary Nomenclature (Mars center points) -> web/public/data/nomenclature.geojson
+# IAU/USGS Gazetteer of Planetary Nomenclature (Mars center points) -> pipeline_web/public/data/nomenclature.geojson
 source "$(dirname "$0")/common.sh"
 URL=https://planetarynames.wr.usgs.gov/shapefiles/MARS_nomenclature_center_pts.zip
 ZIP="$RAW/MARS_nomenclature_center_pts.zip"

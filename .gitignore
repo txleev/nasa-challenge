@@ -11,7 +11,7 @@ tiles/tmp/
 *.pmtiles
 *.mbtiles
 *.img
-web/dist/
+pipeline_web/dist/
 tiles/certs/
 # from feat/real-mars-data
 node_modules

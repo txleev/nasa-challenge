@@ -3,7 +3,7 @@
 Source: https://www-mars.lmd.jussieu.fr/mars/dust_climatology/  (CC BY-SA 3.0; Montabone et al. 2015 Icarus 251,
 doi:10.1016/j.icarus.2014.12.034; Montabone et al. 2020 JGR Planets 125, doi:10.1029/2019JE006111 for MY34-35).
 Variable cdod610 = 9.3 µm absorption column dust optical depth normalised to 610 Pa (so storms are not confused with
-low terrain). Output: web/public/data/atmo/dust/MY{yy}/sol{nnn}.bin + index.json. Env: DUST_YEARS="34", DUST_STEP=2.
+low terrain). Output: pipeline_web/public/data/atmo/dust/MY{yy}/sol{nnn}.bin + index.json. Env: DUST_YEARS="34", DUST_STEP=2.
 """
 import os, subprocess, sys
 from pathlib import Path

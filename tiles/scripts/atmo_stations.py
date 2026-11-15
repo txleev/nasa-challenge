@@ -8,8 +8,8 @@ Sources
   InSight APSS: PDS Atmospheres, InSight/twins_bundle/data_derived (air temp K, wind m/s) and
     ps_bundle/data_calibrated (pressure Pa); every STATION_STEP-th sol.
 Per-sol CSVs are 5-15 MB each, so they are streamed and only the daily summary is cached (/work/raw/atmo/stations).
-Station position = landing point from web/public/data/missions/landers.geojson (rovers drive a few km from it).
-Outputs web/public/data/atmo/stations/points.geojson + series.json {id: {sol, tmin, tmax, p, wind?}} (deg C, Pa, m/s).
+Station position = landing point from pipeline_web/public/data/missions/landers.geojson (rovers drive a few km from it).
+Outputs pipeline_web/public/data/atmo/stations/points.geojson + series.json {id: {sol, tmin, tmax, p, wind?}} (deg C, Pa, m/s).
 """
 import csv
 import io

@@ -1,6 +1,6 @@
-"""Shared helpers for atmosphere / mission data: binary grids + the layer registry (web/public/data/layers.json).
+"""Shared helpers for atmosphere / mission data: binary grids + the layer registry (pipeline_web/public/data/layers.json).
 
-Binary grid (web/src/layers/binGrid.ts reads it):
+Binary grid (pipeline_web/src/layers/binGrid.ts reads it):
   <name>.bin   little-endian Float32, row-major, rows north -> south, one or more frames back to back
   index.json   {"grid": {lon0, dlon, nlon, lat0, dlat, nlat, scale, offset, nodata, unit},
                 "file": "<template with {t} {lt} {alt}>", "frames_per_file": n,
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-WEB = Path("/work/webdata")  # = web/public/data
+WEB = Path("/work/webdata")  # = pipeline_web/public/data
 REGISTRY = WEB / "layers.json"
 NODATA = -9999.0
 

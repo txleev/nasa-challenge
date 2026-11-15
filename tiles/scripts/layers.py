@@ -295,12 +295,12 @@ def main():
     layers.append(radiation_layer())
     assert sum(l["default_visible"] for l in layers) <= 5
     upsert_layers([to_registry(l) for l in layers])
-    log(f"registry updated ({len(layers)} layers) -> web/public/data/layers.json")
+    log(f"registry updated ({len(layers)} layers) -> pipeline_web/public/data/layers.json")
 
 
 def to_registry(l):
-    """Internal layer dict -> layer-registry entry (web/public/data/layers.json, schema from the missions/atmosphere prompt).
-    PNGs stay under data/processed (copied to web/public/data/processed by `make -C tiles layers`)."""
+    """Internal layer dict -> layer-registry entry (pipeline_web/public/data/layers.json, schema from the missions/atmosphere prompt).
+    PNGs stay under data/processed (copied to pipeline_web/public/data/processed by `make -C tiles layers`)."""
     (s, w), (n, e) = l["bounds"]
     stops = l["legend"]["stops"]
     if l["id"] == "radiation":

@@ -14,8 +14,11 @@ Validation: scores at Jezero/Gale vs what rovers experienced → new sites (Arca
 ## Stack
 - `pipeline/` Python 3.11. `pipeline/sources/base.py`: `DataSource` (fetch(), get_json(), save_json(), cfg). One file per source.
   rasterio, numpy, geopandas. Heatmaps = colourised georeferenced PNG + bounds, made by the pipeline (never in browser).
-- `web/` Vite + React + TypeScript + MapLibre GL 5 (react-map-gl/maplibre, 2D flat Mercator only — no globe, no 3D; DEM used for hillshade + elevation readout; high detail only in tiles/regions.json), Tailwind, PMTiles.
-  Landing hero = full-screen Mars map; dashboard screens build on the same map. Mars constants/maths only in `web/src/map/mars.ts` (unit-tested).
+- `pipeline_web/` = the one app (Vite + React + TypeScript, Tailwind, PMTiles). Three screens, switched in `src/App.tsx`:
+  (1) `src/globe/` landing: three.js globe (from web-3d); picking a place opens the map there.
+  (2) `src/map/` + `src/layers/` layered map: MapLibre GL 5 (react-map-gl/maplibre), 2D flat Mercator only (no pitch/terrain in MapLibre; DEM = hillshade + elevation readout; high detail only in tiles/regions.json). "Trips" tab = `src/trips/` (waypoints, saved trips, past missions).
+  (3) `src/trip3d/` trip in 3D: three.js terrain scene (from frontend/) fed by `tripSite.ts`, which builds the landscape from dem.pmtiles + HiRISE/CTX/Viking tiles for any trip. Mission analysis layer: TODO.
+  `web-3d/` and `frontend/` are the original apps, kept for reference only. Mars constants/maths only in `pipeline_web/src/map/mars.ts` (unit-tested).
   MapLibre thinks it is Earth (distances ×1.878): never use ScaleControl (Earth metres); use mars.ts helpers.
 - `tiles/` GDAL-in-Docker basemap pipeline → static `tiles/out/*.pmtiles` (git-ignored), served via `VITE_TILES_BASE_URL`.
   `make tiles-quickstart`, `make -C tiles dem|viking|ctx|labels|all`. Details + gotchas: `tiles/README.md`.

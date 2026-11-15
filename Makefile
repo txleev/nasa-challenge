@@ -7,7 +7,7 @@ fetch:   ## download + cache raw data for SITE
 process: ## build heatmaps/scorecards into data/processed for SITE
 	$(PY) -m pipeline.run process --site $(SITE)
 web:     ## start the frontend dev server
-	cd web && npm run dev
+	cd pipeline_web && npm run dev
 test:
 	pytest -q
 
@@ -19,9 +19,9 @@ tiles-quickstart: ## coarse global DEM + Viking via /vsicurl and Trek WMTS (~10 
 tiles-all:        ## full-resolution tiles (tens of GB download, hours)
 	$(MAKE) -C tiles all
 tiles-serve:      ## serve tiles/out with Range + CORS on :8787
-	cd web && npm run tiles:serve
+	cd pipeline_web && npm run tiles:serve
 web-test:
-	cd web && npx vitest run
+	cd pipeline_web && npx vitest run
 
 # --- Atmosphere + missions (prompt: mars-missions-and-atmosphere) ---
 .PHONY: atmo-dust atmo-mcd atmo-marci atmo-mcs atmo-ngims atmo-stations missions

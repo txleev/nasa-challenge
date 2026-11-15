@@ -1,6 +1,6 @@
 ---
 name: manager-ux
-description: UI rules, palettes, legend pattern, wording guide and scorecard layout for the manager-facing dashboard. Use for any web/ UI work or any user-facing text.
+description: UI rules, palettes, legend pattern, wording guide and scorecard layout for the manager-facing dashboard. Use for any pipeline_web/ UI work or any user-facing text.
 ---
 # Manager UX
 ## Rules

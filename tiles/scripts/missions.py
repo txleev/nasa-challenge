@@ -1,4 +1,4 @@
-"""Validate web/public/data/missions.json against missions.schema.json; write missions/landers.geojson.
+"""Validate pipeline_web/public/data/missions.json against missions.schema.json; write missions/landers.geojson.
 
 The validator covers the JSON-Schema subset the schema uses (type, required, enum, pattern, minItems, minimum/maximum,
 items, properties, additionalProperties: false) so no extra dependency is needed. Also checks unique ids and that every
