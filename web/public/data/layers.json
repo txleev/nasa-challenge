@@ -1,0 +1,1211 @@
+{
+ "layers": [
+  {
+   "id": "dust-opacity",
+   "title": "Dust in the air (Mars year 34)",
+   "group": "Atmosphere",
+   "kind": "raster-values",
+   "missions": [
+    "mgs",
+    "odyssey",
+    "mro"
+   ],
+   "source": {
+    "url": "data/atmo/dust/MY34/index.json",
+    "format": "bin-grid"
+   },
+   "time": {
+    "dimension": "ls",
+    "values": "from-index",
+    "default": 205
+   },
+   "legend": {
+    "unit": "τ",
+    "colormap": "viridis",
+    "min": 0,
+    "max": 1.5,
+    "labels": [
+     {
+      "value": 0.1,
+      "label": "clear sky"
+     },
+     {
+      "value": 0.5,
+      "label": "dusty"
+     },
+     {
+      "value": 1.0,
+      "label": "dust storm"
+     },
+     {
+      "value": 1.5,
+      "label": "global storm"
+     }
+    ]
+   },
+   "opacity": 0.65,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Dust climatology: Montabone et al. (2015, 2020), LMD/MCD, CC BY-SA 3.0, from MGS TES, Odyssey THEMIS and MRO MCS",
+   "info": "How much dust hangs in the air: higher means darker skies, less solar power and worse visibility. Mars year 34 includes the 2018 planet-wide dust storm (around Ls 190–250) that ended the Opportunity rover.",
+   "confidence": "Medium",
+   "confidence_reason": "Satellite retrievals gridded at 3°, with gaps filled by kriging; daily. Value is infrared (9.3 µm) dust optical depth scaled to 610 Pa; visible opacity is roughly 2.5× higher."
+  },
+  {
+   "id": "slope_jezero",
+   "title": "Slope — Jezero Crater",
+   "group": "Hazards",
+   "kind": "raster-colorized",
+   "missions": [
+    "mex"
+   ],
+   "source": {
+    "url": "data/processed/jezero/slope.png",
+    "format": "png",
+    "bounds": [
+     76.49986,
+     17.50001,
+     78.49937,
+     19.50025
+    ]
+   },
+   "legend": {
+    "unit": "deg",
+    "colormap": "viridis",
+    "min": 0,
+    "max": 35,
+    "labels": [
+     {
+      "value": 0,
+      "label": "flat"
+     },
+     {
+      "value": 5,
+      "label": "gentle"
+     },
+     {
+      "value": 15,
+      "label": "steep for landing"
+     },
+     {
+      "value": 25,
+      "label": "very steep"
+     },
+     {
+      "value": 35,
+      "label": "cliff / scarp"
+     }
+    ]
+   },
+   "opacity": 0.75,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "HRSC DTM (ESA/DLR/FU Berlin; DLR HMC-30 or PDS level-4), 50 m",
+   "info": "How steep the ground is; flat (purple) is safe to land and drive, yellow is too steep.",
+   "confidence": "Medium",
+   "confidence_reason": "~39 m ground pixels: real slopes at rover scale (metres) are often steeper. Shown at the steepest value per 2×2 block.",
+   "site": "jezero",
+   "defaultVisible": true
+  },
+  {
+   "id": "slope_jezero_detail",
+   "title": "Slope — Jezero Crater (landing-area detail)",
+   "group": "Hazards",
+   "kind": "raster-colorized",
+   "missions": [
+    "mro"
+   ],
+   "source": {
+    "url": "data/processed/jezero/slope_detail.png",
+    "format": "png",
+    "bounds": [
+     77.37999,
+     18.40006,
+     77.5199,
+     18.5
+    ]
+   },
+   "legend": {
+    "unit": "deg",
+    "colormap": "viridis",
+    "min": 0,
+    "max": 35,
+    "labels": [
+     {
+      "value": 0,
+      "label": "flat"
+     },
+     {
+      "value": 5,
+      "label": "gentle"
+     },
+     {
+      "value": 15,
+      "label": "steep for landing"
+     },
+     {
+      "value": 25,
+      "label": "very steep"
+     },
+     {
+      "value": 35,
+      "label": "cliff / scarp"
+     }
+    ]
+   },
+   "opacity": 0.75,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "HiRISE DTMs (NASA/JPL/University of Arizona), 1 m, via NASA PDS",
+   "info": "How steep the ground is at 1–2 m scale around the landing area; yellow patches are too steep to land on or drive across.",
+   "confidence": "Medium",
+   "confidence_reason": "~1.2 m stereo DTMs, slope over ~3 m; shown at the steepest value per 5×5 block. DTM quality varies between image pairs: grainy patches overstate slope by a few degrees. Boulders under ~2 m are not resolved.",
+   "site": "jezero",
+   "defaultVisible": false
+  },
+  {
+   "id": "slope_gale",
+   "title": "Slope — Gale Crater",
+   "group": "Hazards",
+   "kind": "raster-colorized",
+   "missions": [
+    "mex"
+   ],
+   "source": {
+    "url": "data/processed/gale/slope.png",
+    "format": "png",
+    "bounds": [
+     136.40007,
+     -6.69871,
+     139.19952,
+     -3.99989
+    ]
+   },
+   "legend": {
+    "unit": "deg",
+    "colormap": "viridis",
+    "min": 0,
+    "max": 35,
+    "labels": [
+     {
+      "value": 0,
+      "label": "flat"
+     },
+     {
+      "value": 5,
+      "label": "gentle"
+     },
+     {
+      "value": 15,
+      "label": "steep for landing"
+     },
+     {
+      "value": 25,
+      "label": "very steep"
+     },
+     {
+      "value": 35,
+      "label": "cliff / scarp"
+     }
+    ]
+   },
+   "opacity": 0.75,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "HRSC DTM (ESA/DLR/FU Berlin; DLR HMC-30 or PDS level-4), 50 m",
+   "info": "How steep the ground is; flat (purple) is safe to land and drive, yellow is too steep.",
+   "confidence": "Medium",
+   "confidence_reason": "~41 m ground pixels: real slopes at rover scale (metres) are often steeper. Shown at the steepest value per 3×3 block. Single-orbit HRSC strips: slope computed per strip, so strip joins add no fake cliffs.",
+   "site": "gale",
+   "defaultVisible": true
+  },
+  {
+   "id": "slope_gale_detail",
+   "title": "Slope — Gale Crater (landing-area detail)",
+   "group": "Hazards",
+   "kind": "raster-colorized",
+   "missions": [
+    "mro"
+   ],
+   "source": {
+    "url": "data/processed/gale/slope_detail.png",
+    "format": "png",
+    "bounds": [
+     137.37,
+     -4.65,
+     137.5099,
+     -4.53001
+    ]
+   },
+   "legend": {
+    "unit": "deg",
+    "colormap": "viridis",
+    "min": 0,
+    "max": 35,
+    "labels": [
+     {
+      "value": 0,
+      "label": "flat"
+     },
+     {
+      "value": 5,
+      "label": "gentle"
+     },
+     {
+      "value": 15,
+      "label": "steep for landing"
+     },
+     {
+      "value": 25,
+      "label": "very steep"
+     },
+     {
+      "value": 35,
+      "label": "cliff / scarp"
+     }
+    ]
+   },
+   "opacity": 0.75,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "HiRISE DTMs (NASA/JPL/University of Arizona), 1 m, via NASA PDS",
+   "info": "How steep the ground is at 1–2 m scale around the landing area; yellow patches are too steep to land on or drive across.",
+   "confidence": "Medium",
+   "confidence_reason": "~1.3 m stereo DTMs, slope over ~3 m; shown at the steepest value per 5×5 block. DTM quality varies between image pairs: grainy patches overstate slope by a few degrees. Boulders under ~2 m are not resolved.",
+   "site": "gale",
+   "defaultVisible": false
+  },
+  {
+   "id": "radiation",
+   "title": "Radiation dose (modelled)",
+   "group": "Hazards",
+   "kind": "raster-colorized",
+   "missions": [
+    "msl",
+    "mgs",
+    "mex",
+    "odyssey"
+   ],
+   "source": {
+    "url": "data/processed/radiation.png",
+    "format": "png",
+    "bounds": [
+     -180.0,
+     -85.0511,
+     180.0,
+     85.0511
+    ]
+   },
+   "legend": {
+    "unit": "mSv/day",
+    "colormap": "viridis",
+    "min": 0.6,
+    "max": 1.3,
+    "labels": [
+     {
+      "value": 0.6,
+      "label": "lowest (Hellas basin)"
+     },
+     {
+      "value": 0.64,
+      "label": "Gale — measured by Curiosity"
+     },
+     {
+      "value": 0.9,
+      "label": "highlands / Tharsis"
+     },
+     {
+      "value": 1.3,
+      "label": "volcano summits"
+     }
+    ]
+   },
+   "opacity": 0.75,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "Model: Curiosity RAD dose equivalent 0.64 mSv/day at Gale (Hassler et al. 2014, Science) scaled with atmospheric shielding from MOLA–HRSC elevation (USGS); spread matched to NASA/JPL PIA03480",
+   "info": "Estimated daily cosmic-ray dose at the surface; low places get less because there is more air overhead. For scale: about 0.64 mSv/day at Gale, roughly 200× a typical day on Earth.",
+   "confidence": "Low",
+   "confidence_reason": "Calibrated at one measured site; elevation scaling is an assumption (±~20 %). Quiet-sun galactic cosmic rays only — solar storms add short spikes (see space-weather strip).",
+   "site": null,
+   "defaultVisible": false
+  },
+  {
+   "group": "Atmosphere",
+   "kind": "raster-values",
+   "missions": [
+    "mro"
+   ],
+   "time": {
+    "dimension": "ls",
+    "values": [
+     15,
+     45,
+     75,
+     105,
+     135,
+     165,
+     195,
+     225,
+     255,
+     285,
+     315,
+     345
+    ],
+    "default": 105,
+    "localTime": {
+     "values": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22
+     ],
+     "default": 14
+    }
+   },
+   "opacity": 0.65,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Climate: MACDA v2 reanalysis (Montabone, Read et al.; MRO Mars Climate Sounder assimilation), CEDA",
+   "confidence": "Medium",
+   "confidence_reason": "Weather model guided by orbiter temperature soundings, 5° grid (~300 km), Mars year 34 averaged over 5 sols per season. Shows climate, not a forecast.",
+   "id": "surface-temperature",
+   "title": "Ground temperature",
+   "source": {
+    "url": "data/atmo/mcd/tsurf/index.json",
+    "format": "bin-grid"
+   },
+   "legend": {
+    "unit": "K",
+    "colormap": "cividis",
+    "min": 140,
+    "max": 300,
+    "labels": [
+     {
+      "value": 150,
+      "label": "−123 °C (CO₂ frost)"
+     },
+     {
+      "value": 200,
+      "label": "−73 °C"
+     },
+     {
+      "value": 250,
+      "label": "−23 °C"
+     },
+     {
+      "value": 290,
+      "label": "+17 °C"
+     }
+    ]
+   },
+   "info": "How hot or cold the ground is at the chosen season and local time; move the time-of-day slider to see the day/night swing that heaters and batteries must cover."
+  },
+  {
+   "group": "Atmosphere",
+   "kind": "raster-values",
+   "missions": [
+    "mro"
+   ],
+   "time": {
+    "dimension": "ls",
+    "values": [
+     15,
+     45,
+     75,
+     105,
+     135,
+     165,
+     195,
+     225,
+     255,
+     285,
+     315,
+     345
+    ],
+    "default": 105,
+    "localTime": {
+     "values": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22
+     ],
+     "default": 14
+    }
+   },
+   "opacity": 0.65,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Climate: MACDA v2 reanalysis (Montabone, Read et al.; MRO Mars Climate Sounder assimilation), CEDA",
+   "confidence": "Medium",
+   "confidence_reason": "Weather model guided by orbiter temperature soundings, 5° grid (~300 km), Mars year 34 averaged over 5 sols per season. Shows climate, not a forecast.",
+   "id": "surface-pressure",
+   "title": "Air pressure at the ground",
+   "source": {
+    "url": "data/atmo/mcd/psurf/index.json",
+    "format": "bin-grid"
+   },
+   "legend": {
+    "unit": "Pa",
+    "colormap": "viridis",
+    "min": 100,
+    "max": 1300,
+    "labels": [
+     {
+      "value": 150,
+      "label": "volcano tops"
+     },
+     {
+      "value": 610,
+      "label": "average"
+     },
+     {
+      "value": 1100,
+      "label": "Hellas basin"
+     }
+    ]
+   },
+   "info": "Thicker air (higher pressure) slows parachutes better and shields more radiation; Earth's is about 100,000 Pa."
+  },
+  {
+   "group": "Atmosphere",
+   "kind": "raster-values",
+   "missions": [
+    "mro"
+   ],
+   "time": {
+    "dimension": "ls",
+    "values": [
+     15,
+     45,
+     75,
+     105,
+     135,
+     165,
+     195,
+     225,
+     255,
+     285,
+     315,
+     345
+    ],
+    "default": 105,
+    "localTime": {
+     "values": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22
+     ],
+     "default": 14
+    }
+   },
+   "opacity": 0.65,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Climate: MACDA v2 reanalysis (Montabone, Read et al.; MRO Mars Climate Sounder assimilation), CEDA",
+   "confidence": "Medium",
+   "confidence_reason": "Weather model guided by orbiter temperature soundings, 5° grid (~300 km), Mars year 34 averaged over 5 sols per season. Shows climate, not a forecast.",
+   "id": "air-temperature",
+   "title": "Air temperature by altitude",
+   "source": {
+    "url": "data/atmo/mcd/temp/index.json",
+    "format": "bin-grid"
+   },
+   "altitude": {
+    "levels_km": [
+     0,
+     10,
+     20,
+     40,
+     60
+    ],
+    "default": 0
+   },
+   "legend": {
+    "unit": "K",
+    "colormap": "cividis",
+    "min": 130,
+    "max": 260,
+    "labels": [
+     {
+      "value": 140,
+      "label": "−133 °C"
+     },
+     {
+      "value": 200,
+      "label": "−73 °C"
+     },
+     {
+      "value": 250,
+      "label": "−23 °C"
+     }
+    ]
+   },
+   "info": "Air temperature at the chosen height above the ground; matters for entry, descent and landing."
+  },
+  {
+   "group": "Atmosphere",
+   "kind": "wind-particles",
+   "missions": [
+    "mro"
+   ],
+   "time": {
+    "dimension": "ls",
+    "values": [
+     15,
+     45,
+     75,
+     105,
+     135,
+     165,
+     195,
+     225,
+     255,
+     285,
+     315,
+     345
+    ],
+    "default": 105,
+    "localTime": {
+     "values": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22
+     ],
+     "default": 14
+    }
+   },
+   "opacity": 0.9,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Climate: MACDA v2 reanalysis (Montabone, Read et al.; MRO Mars Climate Sounder assimilation), CEDA",
+   "confidence": "Medium",
+   "confidence_reason": "Weather model guided by orbiter temperature soundings, 5° grid (~300 km), Mars year 34 averaged over 5 sols per season. Shows climate, not a forecast.",
+   "id": "wind",
+   "title": "Wind",
+   "source": {
+    "url": "data/atmo/mcd/uwind/index.json",
+    "v_url": "data/atmo/mcd/vwind/index.json",
+    "format": "bin-grid"
+   },
+   "altitude": {
+    "levels_km": [
+     0,
+     10,
+     20,
+     40,
+     60
+    ],
+    "default": 0
+   },
+   "legend": {
+    "unit": "m/s",
+    "colormap": "viridis",
+    "min": 0,
+    "max": 80,
+    "labels": [
+     {
+      "value": 5,
+      "label": "light"
+     },
+     {
+      "value": 25,
+      "label": "strong at the ground"
+     },
+     {
+      "value": 80,
+      "label": "high-altitude jet"
+     }
+    ]
+   },
+   "info": "Moving streaks follow the wind at the chosen height; brighter is faster. Strong near-surface winds lift dust and stress landers on descent."
+  },
+  {
+   "group": "Atmosphere",
+   "kind": "raster-values",
+   "missions": [
+    "mro"
+   ],
+   "time": {
+    "dimension": "ls",
+    "values": [
+     15,
+     45,
+     75,
+     105,
+     135,
+     165,
+     195,
+     225,
+     255,
+     285,
+     315,
+     345
+    ],
+    "default": 105,
+    "localTime": {
+     "values": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22
+     ],
+     "default": 14
+    }
+   },
+   "opacity": 0.65,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Climate: MACDA v2 reanalysis (Montabone, Read et al.; MRO Mars Climate Sounder assimilation), CEDA",
+   "confidence": "Medium",
+   "confidence_reason": "Weather model guided by orbiter temperature soundings, 5° grid (~300 km), Mars year 34 averaged over 5 sols per season. Shows climate, not a forecast.",
+   "id": "solar-flux",
+   "title": "Sunlight at the ground",
+   "source": {
+    "url": "data/atmo/mcd/swflux/index.json",
+    "format": "bin-grid"
+   },
+   "legend": {
+    "unit": "W/m²",
+    "colormap": "viridis",
+    "min": 0,
+    "max": 650,
+    "labels": [
+     {
+      "value": 0,
+      "label": "night"
+     },
+     {
+      "value": 300,
+      "label": "half"
+     },
+     {
+      "value": 650,
+      "label": "full sun (Earth ~1000)"
+     }
+    ]
+   },
+   "info": "Sunlight reaching solar panels at the chosen season and local time, after dust in the air has dimmed it."
+  },
+  {
+   "id": "landing-sites",
+   "title": "Landing sites",
+   "group": "Missions",
+   "kind": "vector-points",
+   "missions": [
+    "insight",
+    "m2020",
+    "mer",
+    "msl",
+    "pathfinder",
+    "phoenix",
+    "viking-landers",
+    "zhurong"
+   ],
+   "source": {
+    "url": "data/missions/landers.geojson",
+    "format": "geojson"
+   },
+   "legend": {
+    "unit": "",
+    "colormap": "",
+    "min": 0,
+    "max": 0,
+    "labels": [
+     {
+      "value": 0,
+      "label": "lander / rover landing point (click for details)"
+     }
+    ]
+   },
+   "opacity": 1,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "Landing sites: mission publications (source per point)",
+   "info": "Where every lander and rover touched down. Click a point to see the mission and where its data lives.",
+   "confidence": "Medium",
+   "confidence_reason": "Published coordinates to about 0.01°; 10 of 10 not yet checked by hand against their source.",
+   "defaultVisible": true
+  },
+  {
+   "id": "marci-weather",
+   "title": "Daily weather photo (MRO MARCI)",
+   "group": "Atmosphere",
+   "kind": "raster-tiles",
+   "missions": [
+    "mro"
+   ],
+   "source": {
+    "url": "${TILES}/atmo/marci/{t}.pmtiles",
+    "format": "pmtiles"
+   },
+   "time": {
+    "dimension": "date",
+    "values": [
+     {
+      "t": "MY34_Ls152",
+      "ls": 152.5,
+      "label": "MY34 Ls 152 (2018, before the storm)"
+     },
+     {
+      "t": "MY34_Ls173",
+      "ls": 173.0,
+      "label": "MY34 Ls 173 (2018, clear)"
+     },
+     {
+      "t": "MY34_Ls186",
+      "ls": 185.6,
+      "label": "MY34 Ls 186 (2018 storm onset)"
+     },
+     {
+      "t": "MY34_Ls193",
+      "ls": 193.2,
+      "label": "MY34 Ls 193 (storm spreading)"
+     },
+     {
+      "t": "MY34_Ls210",
+      "ls": 209.5,
+      "label": "MY34 Ls 210 (global storm at peak)"
+     },
+     {
+      "t": "MY34_Ls230",
+      "ls": 229.7,
+      "label": "MY34 Ls 230 (storm decaying)"
+     },
+     {
+      "t": "MY34_Ls281",
+      "ls": 280.8,
+      "label": "MY34 Ls 281 (clearing)"
+     }
+    ],
+    "default": 152.5
+   },
+   "legend": {
+    "unit": "",
+    "colormap": "",
+    "min": 0,
+    "max": 0,
+    "labels": [
+     {
+      "value": 0,
+      "label": "true-colour photo: tan haze = dust, white = clouds/ice"
+     }
+    ]
+   },
+   "opacity": 0.85,
+   "minzoom": 0,
+   "maxzoom": 7,
+   "attribution": "MARCI daily global maps: NASA/JPL-Caltech/MSSS; Wang & Gonzalez Abad (2021), Harvard Dataverse doi:10.7910/DVN/U3766S (CC0)",
+   "info": "A photo-mosaic of the whole planet taken over one day by MRO's weather camera: you can see dust storms, clouds and the polar caps. Shows the day nearest the chosen season.",
+   "confidence": "High",
+   "confidence_reason": "Direct images, about 6 km per pixel; gaps where the camera saw no daylight."
+  },
+  {
+   "id": "mcs-profiles",
+   "title": "Atmosphere profiles (MCS)",
+   "group": "Atmosphere",
+   "kind": "vector-points",
+   "missions": [
+    "mro"
+   ],
+   "source": {
+    "url": "data/atmo/mcs/points.geojson",
+    "format": "geojson"
+   },
+   "style": {
+    "color": "#7fcdbb",
+    "radius": 3,
+    "label": false
+   },
+   "chart": {
+    "url": "data/atmo/mcs/profiles.json",
+    "type": "profile",
+    "axis": {
+     "key": "alt",
+     "label": "Height above ground",
+     "unit": "km"
+    },
+    "series": [
+     {
+      "key": "T",
+      "label": "Air temperature",
+      "unit": "K"
+     },
+     {
+      "key": "dust",
+      "label": "Dust haze (infrared opacity per km)",
+      "unit": "km⁻¹"
+     },
+     {
+      "key": "ice",
+      "label": "Water-ice cloud (infrared opacity per km)",
+      "unit": "km⁻¹"
+     }
+    ],
+    "subtitle": "{date} {utc} UTC · Ls {ls}° · {ltst_h} h local solar time"
+   },
+   "legend": {
+    "unit": "",
+    "colormap": "",
+    "min": 0,
+    "max": 0,
+    "labels": [
+     {
+      "value": 0,
+      "label": "one sounding (click for temperature vs height)"
+     }
+    ]
+   },
+   "opacity": 0.9,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "Profiles: MRO Mars Climate Sounder (NASA/JPL-Caltech), Level 2 DDR, PDS Atmospheres Node",
+   "info": "Each dot is one look sideways through the atmosphere by the Mars Climate Sounder. Click to see how temperature, dust and ice clouds change with height, which matters for entry, parachutes and landing.",
+   "confidence": "High",
+   "confidence_reason": "Direct orbiter measurements; 1203 soundings on 2018-05-15, 2018-07-01, about 5 km vertical resolution."
+  },
+  {
+   "group": "Ice & water",
+   "kind": "raster-values",
+   "missions": [
+    "mro"
+   ],
+   "time": {
+    "dimension": "ls",
+    "values": [
+     15,
+     45,
+     75,
+     105,
+     135,
+     165,
+     195,
+     225,
+     255,
+     285,
+     315,
+     345
+    ],
+    "default": 105,
+    "localTime": {
+     "values": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22
+     ],
+     "default": 14
+    }
+   },
+   "opacity": 0.65,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Climate: MACDA v2 reanalysis (Montabone, Read et al.; MRO Mars Climate Sounder assimilation), CEDA",
+   "confidence": "Medium",
+   "confidence_reason": "Weather model guided by orbiter temperature soundings, 5° grid (~300 km), Mars year 34 averaged over 5 sols per season. Shows climate, not a forecast.",
+   "id": "co2-frost",
+   "title": "CO₂ frost on the ground",
+   "source": {
+    "url": "data/atmo/mcd/co2ice/index.json",
+    "format": "bin-grid"
+   },
+   "legend": {
+    "unit": "kg/m²",
+    "colormap": "cividis",
+    "min": 0,
+    "max": 1000,
+    "labels": [
+     {
+      "value": 0,
+      "label": "bare ground"
+     },
+     {
+      "value": 100,
+      "label": "thin frost"
+     },
+     {
+      "value": 1000,
+      "label": "~1 m of dry-ice cap"
+     }
+    ]
+   },
+   "info": "Seasonal dry-ice (frozen CO₂) cover. Frosted ground is very cold, bright and shifts in spring; avoid it for landing and power."
+  },
+  {
+   "group": "Atmosphere",
+   "kind": "raster-values",
+   "missions": [
+    "mro"
+   ],
+   "time": {
+    "dimension": "ls",
+    "values": [
+     15,
+     45,
+     75,
+     105,
+     135,
+     165,
+     195,
+     225,
+     255,
+     285,
+     315,
+     345
+    ],
+    "default": 105,
+    "localTime": {
+     "values": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22
+     ],
+     "default": 14
+    }
+   },
+   "opacity": 0.65,
+   "minzoom": 0,
+   "maxzoom": 9,
+   "attribution": "Climate: MACDA v2 reanalysis (Montabone, Read et al.; MRO Mars Climate Sounder assimilation), CEDA",
+   "confidence": "Medium",
+   "confidence_reason": "Weather model guided by orbiter temperature soundings, 5° grid (~300 km), Mars year 34 averaged over 5 sols per season. Shows climate, not a forecast.",
+   "id": "dust-altitude",
+   "title": "Dust in the air by altitude",
+   "source": {
+    "url": "data/atmo/mcd/dustmmr/index.json",
+    "format": "bin-grid"
+   },
+   "altitude": {
+    "levels_km": [
+     0,
+     10,
+     20,
+     40,
+     60
+    ],
+    "default": 0
+   },
+   "legend": {
+    "unit": "ppm",
+    "colormap": "magma",
+    "min": 0,
+    "max": 40,
+    "labels": [
+     {
+      "value": 1,
+      "label": "clear"
+     },
+     {
+      "value": 10,
+      "label": "hazy"
+     },
+     {
+      "value": 40,
+      "label": "storm"
+     }
+    ]
+   },
+   "info": "How much dust hangs in the air at the chosen height (parts per million by mass). High dust aloft heats the air and changes parachute and landing conditions."
+  },
+  {
+   "id": "maven-ngims",
+   "title": "Upper atmosphere passes (MAVEN)",
+   "group": "Atmosphere",
+   "kind": "vector-points",
+   "missions": [
+    "maven"
+   ],
+   "source": {
+    "url": "data/atmo/ngims/points.geojson",
+    "format": "geojson"
+   },
+   "style": {
+    "color": "#c994c7",
+    "radius": 5,
+    "label": false
+   },
+   "chart": {
+    "url": "data/atmo/ngims/profiles.json",
+    "type": "profile",
+    "axis": {
+     "key": "alt",
+     "label": "Altitude",
+     "unit": "km"
+    },
+    "series": [
+     {
+      "key": "CO2",
+      "label": "Carbon dioxide",
+      "unit": "molecules/cm³",
+      "scale": "log"
+     },
+     {
+      "key": "O",
+      "label": "Atomic oxygen",
+      "unit": "molecules/cm³",
+      "scale": "log"
+     },
+     {
+      "key": "N2",
+      "label": "Nitrogen",
+      "unit": "molecules/cm³",
+      "scale": "log"
+     }
+    ],
+    "subtitle": "{utc} UTC · lowest point {peri_alt_km} km · {lst_h} h local time"
+   },
+   "legend": {
+    "unit": "",
+    "colormap": "",
+    "min": 0,
+    "max": 0,
+    "labels": [
+     {
+      "value": 0,
+      "label": "lowest point of one MAVEN orbit (click for gas vs altitude)"
+     }
+    ]
+   },
+   "opacity": 0.9,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "Upper atmosphere: MAVEN NGIMS (NASA GSFC), Level 2 neutral densities, PDS Atmospheres Node",
+   "info": "Where MAVEN dipped lowest into the thin upper air (about 150-200 km). Click to see how gas thins out with height; this drag sets aerobraking and orbit-lifetime limits for spacecraft that support a crew.",
+   "confidence": "High",
+   "confidence_reason": "Direct in-situ measurements; 30 orbits in 2018/05, 2018/06, 2018/07, 2018/08. Says nothing about the air near the ground."
+  },
+  {
+   "id": "weather-stations",
+   "title": "Surface weather stations",
+   "group": "Atmosphere",
+   "kind": "vector-points",
+   "missions": [
+    "msl",
+    "m2020",
+    "insight"
+   ],
+   "source": {
+    "url": "data/atmo/stations/points.geojson",
+    "format": "geojson"
+   },
+   "style": {
+    "color": "#ffffbf",
+    "radius": 7,
+    "label": true
+   },
+   "chart": {
+    "url": "data/atmo/stations/series.json",
+    "type": "timeseries",
+    "axis": {
+     "key": "sol",
+     "label": "Mission day (sol)",
+     "unit": "sol"
+    },
+    "series": [
+     {
+      "key": "tmax",
+      "label": "Daily high",
+      "unit": "°C",
+      "panel": "Air temperature"
+     },
+     {
+      "key": "tmin",
+      "label": "Daily low",
+      "unit": "°C",
+      "panel": "Air temperature"
+     },
+     {
+      "key": "p",
+      "label": "Air pressure",
+      "unit": "Pa"
+     },
+     {
+      "key": "wind",
+      "label": "Mean wind speed",
+      "unit": "m/s"
+     }
+    ],
+    "subtitle": "{instrument} · sols {sols} · {n} days shown"
+   },
+   "legend": {
+    "unit": "",
+    "colormap": "",
+    "min": 0,
+    "max": 0,
+    "labels": [
+     {
+      "value": 0,
+      "label": "weather station on a lander or rover (click for daily weather)"
+     }
+    ]
+   },
+   "opacity": 1,
+   "minzoom": 0,
+   "maxzoom": 18,
+   "attribution": "Surface weather: Curiosity REMS (CAB/INTA-CSIC, NASA/JPL), Perseverance MEDA (CAB, NASA/JPL), InSight APSS (NASA/JPL, JPL/Cornell), PDS Atmospheres Node",
+   "info": "Real weather measured on the ground. Click a station to see daily highs and lows and air pressure across the seasons: the swing a crew habitat's heating and power must cover.",
+   "confidence": "High",
+   "confidence_reason": "Direct measurements at three spots only; Curiosity every sol, Perseverance and InSight one full-day record about every 120 sols."
+  }
+ ]
+}

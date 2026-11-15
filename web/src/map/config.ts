@@ -17,8 +17,6 @@ export const MAX_ZOOM = 18;
 export const OUTSIDE_MAX_ZOOM = 7;
 /** A region counts as "in view" if its bbox, grown by this many degrees, touches the viewport. */
 export const REGION_MARGIN_DEG = 0.5;
-export const MAX_PITCH = 78;
-export const PITCH_3D = 60;
 /** Region the hero "Explore Mars" button flies to. */
 export const HERO_REGION_ID = 'jezero';
 

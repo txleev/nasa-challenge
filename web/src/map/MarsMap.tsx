@@ -4,14 +4,20 @@ import maplibregl, { type Map as MLMap } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { buildStyle } from './style';
-import { CTX_TINT_OPACITY, DEM_FILE, HERO_REGION_ID, MAX_PITCH, MAX_ZOOM, OUTSIDE_MAX_ZOOM, PITCH_3D, REGION_MARGIN_DEG, tileUrl, type Region } from './config';
-import { MARS_EXAGGERATION, bboxIntersects, labelMinZoom, normalizeLon, worldFitZoom, zoomForDiameter } from './mars';
+import { CTX_TINT_OPACITY, DEM_FILE, HERO_REGION_ID, MAX_ZOOM, OUTSIDE_MAX_ZOOM, REGION_MARGIN_DEG, tileUrl, type Region } from './config';
+import { bboxIntersects, labelMinZoom, normalizeLon, worldFitZoom, zoomForDiameter } from './mars';
 import { registerDemProtocol, type DemInfo } from './demProtocol';
 import { MapControls } from './controls/MapControls';
 import { LayerSwitcher, type LayerSettings } from './controls/LayerSwitcher';
 import { InfoBar } from './controls/InfoBar';
 import { SearchBox, type PlaceFeature } from './controls/SearchBox';
 import { RegionChips } from './controls/RegionChips';
+import { useLayerSystem } from '../layers/useLayerSystem';
+import { Legend } from '../layers/Legend';
+import { TimeControls } from '../layers/TimeControls';
+import { WindParticles } from '../layers/WindParticles';
+import { FeatureChart } from '../layers/FeatureChart';
+import type { PanelTab } from './controls/LayerSwitcher';
 
 // PMTiles protocol: one singleton per page.
 let protocolReady = false;
@@ -46,11 +52,13 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract }: Props
   const [places, setPlaces] = useState<PlaceFeature[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [settings, setSettings] = useState<LayerSettings>({
-    imagery: 'ctx', hillshade: true, labels: true, tint: CTX_TINT_OPACITY, exaggeration: MARS_EXAGGERATION,
+    imagery: 'ctx', hillshade: true, labels: true, tint: CTX_TINT_OPACITY,
   });
   const interacted = useRef(false);
   const mobile = useMemo(isMobile, []);
   const [dem, setDem] = useState<DemInfo | null>(null);
+  const [view, setView] = useState<[number, number, number, number] | null>(null);
+  const [tab, setTab] = useState<PanelTab>(null);
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}data/regions.generated.json`)
@@ -66,6 +74,8 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract }: Props
 
   const style = useMemo(() => (regions && dem ? buildStyle(regions, dem) : null), [regions, dem]);
   const getMap = useCallback((): MLMap | undefined => mapRef.current?.getMap(), []);
+  const sys = useLayerSystem(getMap, loaded);
+  const inView = (b?: [number, number, number, number]) => !b || !view || bboxIntersects(b, view);
 
   // Place names: load once, add a label min-zoom per feature, feed the map + search.
   useEffect(() => {
@@ -82,6 +92,18 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract }: Props
         setPlaces(fc.features as PlaceFeature[]);
       })
       .catch((e) => console.warn('[mars] nomenclature load failed', e));
+  }, [loaded, getMap]);
+
+  useEffect(() => {
+    const map = getMap();
+    if (!map || !loaded) return;
+    const upd = () => {
+      const b = map.getBounds();
+      setView([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    };
+    upd();
+    map.on('moveend', upd);
+    return () => void map.off('moveend', upd);
   }, [loaded, getMap]);
 
   // Layer settings -> map
@@ -113,7 +135,7 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract }: Props
     const r = regions?.find((x) => x.id === (id ?? HERO_REGION_ID)) ?? regions?.[0];
     if (!map || !r) return;
     const cam = map.cameraForBounds(r.bbox, { padding: mobile ? 20 : 80 });
-    flyTo({ center: cam?.center ?? r.center, zoom: Math.min((cam?.zoom ?? 8) + 0.3, 12), pitch: PITCH_3D, bearing: -15 });
+    flyTo({ center: cam?.center ?? r.center, zoom: Math.min((cam?.zoom ?? 8) + 0.3, 12), bearing: 0 });
   }, [regions, getMap, flyTo, mobile]);
 
   const flyToPlace = useCallback((f: PlaceFeature) => {
@@ -166,18 +188,11 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract }: Props
     return () => void map.off('moveend', update);
   }, [loaded, getMap, regions]);
 
-  // Stronger hillshade in 2D, subtler when tilted (the 3D terrain already shows relief).
+  // Hillshade (2D relief shading) softens at close zoom so it does not muddy 5 m CTX / 25 cm HiRISE imagery.
   useEffect(() => {
     const map = getMap();
     if (!map || !loaded) return;
-    // Fade out at close zoom: the DEM is 50-200 m, so it would only blur 5 m / 25 cm imagery.
-    const update = () => {
-      const base = map.getPitch() < 5 ? 0.45 : 0.2;
-      map.setPaintProperty('hillshade', 'hillshade-exaggeration', ['interpolate', ['linear'], ['zoom'], 11, base, 15, 0.05]);
-    };
-    update();
-    map.on('pitchend', update);
-    return () => void map.off('pitchend', update);
+    map.setPaintProperty('hillshade', 'hillshade-exaggeration', ['interpolate', ['linear'], ['zoom'], 11, 0.45, 16, 0.15]);
   }, [loaded, getMap]);
 
   if (!style) return null;
@@ -192,8 +207,9 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract }: Props
         initialViewState={{ longitude: 0, latitude: 0, zoom: initialZoom(), pitch: 0, bearing: 0 }}
         minZoom={0}
         maxZoom={MAX_ZOOM}
-        maxPitch={MAX_PITCH}
-        terrain={{ source: 'dem-terrain', exaggeration: settings.exaggeration }}
+        maxPitch={0}
+        pitchWithRotate={false}
+        touchPitch={false}
         hash
         attributionControl={{ compact: true }}
         maxTileCacheSize={512}
@@ -210,10 +226,31 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract }: Props
           <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex flex-col gap-2 sm:right-auto sm:w-80">
             <SearchBox places={places} onSelect={flyToPlace} />
             {regions && regions.length > 0 && <RegionChips regions={regions} onSelect={flyToRegion} />}
+            <div className="pointer-events-auto flex max-h-[40vh] flex-col gap-2 overflow-y-auto">
+              {sys.activeLayers.filter((l) => l.kind !== 'vector-points' && inView(l.source.bounds)).map((l) => (
+                <section key={l.id} className="relative rounded-lg bg-stone-900/90 p-3 shadow-xl backdrop-blur" aria-label={`${l.title} legend`}>
+                  <button className="absolute right-2 top-1 text-stone-400 hover:text-stone-100" aria-label={`Hide ${l.title}`} onClick={() => sys.toggle(l.id)}>×</button>
+                  <Legend l={l} frameLabel={sys.frameLabels[l.id]} />
+                  <p className="mt-1 text-[11px] leading-snug text-stone-300">{l.info}</p>
+                </section>
+              ))}
+            </div>
           </div>
-          <LayerSwitcher settings={settings} onChange={setSettings} mobile={mobile} />
+          <LayerSwitcher
+            settings={settings} onChange={setSettings}
+            sys={sys} tab={tab} setTab={setTab} onFly={(lon, lat) => flyTo({ center: [lon, lat], zoom: Math.max(getMap()?.getZoom() ?? 6, 9) })}
+          />
           <MapControls getMap={getMap} mobile={mobile} reducedMotion={reducedMotion} />
-          <InfoBar getMap={getMap} exaggeration={settings.exaggeration} mobile={mobile} />
+          <TimeControls sys={sys} />
+          {sys.active.has('wind') && (
+            <WindParticles getMap={getMap} wind={sys.wind} maxSpeed={sys.layers.find((l) => l.id === 'wind')?.legend.max ?? 40}
+              colormap="viridis" opacity={sys.opacity.wind ?? 0.9} />
+          )}
+          {sys.selectedFeature && (
+            <FeatureChart key={String(sys.selectedFeature.props.id)} layer={sys.selectedFeature.layer} props={sys.selectedFeature.props}
+              onClose={() => sys.setSelectedFeature(null)} />
+          )}
+          <InfoBar getMap={getMap} mobile={mobile} readout={sys.readout} />
         </>
       )}
     </div>

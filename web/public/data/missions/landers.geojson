@@ -1,0 +1,195 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -47.95,
+     22.27
+    ]
+   },
+   "properties": {
+    "mission": "viking-landers",
+    "name": "Viking 1",
+    "date": "1976-07-20",
+    "type": "lander",
+    "agency": "NASA",
+    "source": "NASA NSSDCA, Viking 1 Lander (1975-075C)",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     134.29,
+     47.64
+    ]
+   },
+   "properties": {
+    "mission": "viking-landers",
+    "name": "Viking 2",
+    "date": "1976-09-03",
+    "type": "lander",
+    "agency": "NASA",
+    "source": "NASA NSSDCA, Viking 2 Lander (1975-083C)",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -33.22,
+     19.13
+    ]
+   },
+   "properties": {
+    "mission": "pathfinder",
+    "name": "Pathfinder (Ares Vallis)",
+    "date": "1997-07-04",
+    "type": "lander",
+    "agency": "NASA",
+    "source": "Golombek et al. (1997) Science 278, doi:10.1126/science.278.5344.1743",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     175.47,
+     -14.57
+    ]
+   },
+   "properties": {
+    "mission": "mer",
+    "name": "Spirit (Gusev crater)",
+    "date": "2004-01-04",
+    "type": "rover",
+    "agency": "NASA",
+    "source": "NASA/JPL MER mission, Spirit landing site (Columbia Memorial Station); no DOI checked",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.53,
+     -1.95
+    ]
+   },
+   "properties": {
+    "mission": "mer",
+    "name": "Opportunity (Meridiani Planum)",
+    "date": "2004-01-25",
+    "type": "rover",
+    "agency": "NASA",
+    "source": "Squyres et al. (2004) Science 306, doi:10.1126/science.1104559",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -125.75,
+     68.22
+    ]
+   },
+   "properties": {
+    "mission": "phoenix",
+    "name": "Phoenix (Vastitas Borealis)",
+    "date": "2008-05-25",
+    "type": "lander",
+    "agency": "NASA",
+    "source": "Smith et al. (2009) Science 325, doi:10.1126/science.1172339",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     137.4417,
+     -4.5895
+    ]
+   },
+   "properties": {
+    "mission": "msl",
+    "name": "Curiosity (Bradbury Landing, Gale)",
+    "date": "2012-08-06",
+    "type": "rover",
+    "agency": "NASA",
+    "source": "Vasavada et al. (2014) JGR Planets 119, doi:10.1002/2014JE004622",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     135.623,
+     4.502
+    ]
+   },
+   "properties": {
+    "mission": "insight",
+    "name": "InSight (Elysium Planitia)",
+    "date": "2018-11-26",
+    "type": "lander",
+    "agency": "NASA",
+    "source": "Golombek et al. (2020) Nature Communications 11, doi:10.1038/s41467-020-14679-1",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.4508,
+     18.4447
+    ]
+   },
+   "properties": {
+    "mission": "m2020",
+    "name": "Perseverance (Octavia E. Butler Landing, Jezero)",
+    "date": "2021-02-18",
+    "type": "rover",
+    "agency": "NASA",
+    "source": "NASA/JPL Mars 2020 landing site; matches the elevation check in this app (−2568 m vs published −2569 m)",
+    "verified": false
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     109.925,
+     25.066
+    ]
+   },
+   "properties": {
+    "mission": "zhurong",
+    "name": "Zhurong (Utopia Planitia)",
+    "date": "2021-05-14",
+    "type": "rover",
+    "agency": "CNSA",
+    "source": "CNSA landing announcement (Tianwen-1 / Zhurong, May 2021); no DOI checked",
+    "verified": false
+   }
+  }
+ ]
+}

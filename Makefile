@@ -22,3 +22,8 @@ tiles-serve:      ## serve tiles/out with Range + CORS on :8787
 	cd web && npm run tiles:serve
 web-test:
 	cd web && npx vitest run
+
+# --- Atmosphere + missions (prompt: mars-missions-and-atmosphere) ---
+.PHONY: atmo-dust atmo-mcd atmo-marci atmo-mcs atmo-ngims atmo-stations missions
+atmo-dust atmo-mcd atmo-marci atmo-mcs atmo-ngims atmo-stations missions:
+	$(MAKE) -C tiles $@

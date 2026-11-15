@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MARS_EXAGGERATION, MARS_RADIUS_KM, earthFrameToMarsMeters, labelMinZoom, marsDistanceKm,
-  marsDistanceKmTurf, marsMetersPerPixel, niceScale, worldFitZoom, bboxIntersects, normalizeLon, terrainToMarsElevation, zoomForDiameter,
+  marsDistanceKmTurf, marsMetersPerPixel, niceScale, worldFitZoom, bboxIntersects, mercatorTilePixel, normalizeLon, terrainToMarsElevation, zoomForDiameter,
 } from './mars';
 
 const KM_PER_DEG = (Math.PI / 180) * MARS_RADIUS_KM; // ≈ 59.27 km
@@ -84,5 +84,18 @@ describe('flat map + zoom limits', () => {
     expect(bboxIntersects(jezero, [77, 18, 77.1, 18.1])).toBe(true);
     expect(bboxIntersects(jezero, [79, 18, 80, 19])).toBe(false);
     expect(bboxIntersects(jezero, [78.8, 18, 80, 19], 0.5)).toBe(true);
+  });
+});
+
+describe('mercatorTilePixel', () => {
+  it('finds the right z11 tile for the Jezero landing site', () => {
+    const t = mercatorTilePixel(77.4509, 18.4447, 11);
+    expect(t.x).toBe(1464);
+    expect(t.y).toBe(917); // focus box spans z11 rows 916-917 (demtiles log)
+    expect(t.px).toBeGreaterThanOrEqual(0);
+    expect(t.px).toBeLessThan(512);
+  });
+  it('maps 0,0 to the centre of the world', () => {
+    expect(mercatorTilePixel(0, 0, 1)).toEqual({ x: 1, y: 1, px: 0, py: 0 });
   });
 });

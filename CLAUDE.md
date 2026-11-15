@@ -14,9 +14,9 @@ Validation: scores at Jezero/Gale vs what rovers experienced → new sites (Arca
 ## Stack
 - `pipeline/` Python 3.11. `pipeline/sources/base.py`: `DataSource` (fetch(), get_json(), save_json(), cfg). One file per source.
   rasterio, numpy, geopandas. Heatmaps = colourised georeferenced PNG + bounds, made by the pipeline (never in browser).
-- `web/` Vite + React + TypeScript + MapLibre GL 5 (react-map-gl/maplibre, flat Mercator only — no globe, 3D terrain; high detail only in tiles/regions.json), Tailwind, PMTiles.
+- `web/` Vite + React + TypeScript + MapLibre GL 5 (react-map-gl/maplibre, 2D flat Mercator only — no globe, no 3D; DEM used for hillshade + elevation readout; high detail only in tiles/regions.json), Tailwind, PMTiles.
   Landing hero = full-screen Mars map; dashboard screens build on the same map. Mars constants/maths only in `web/src/map/mars.ts` (unit-tested).
-  MapLibre thinks it is Earth: terrain exaggeration 1.878 = true proportions; never use ScaleControl (Earth metres).
+  MapLibre thinks it is Earth (distances ×1.878): never use ScaleControl (Earth metres); use mars.ts helpers.
 - `tiles/` GDAL-in-Docker basemap pipeline → static `tiles/out/*.pmtiles` (git-ignored), served via `VITE_TILES_BASE_URL`.
   `make tiles-quickstart`, `make -C tiles dem|viking|ctx|labels|all`. Details + gotchas: `tiles/README.md`.
 - `data/raw/` git-ignored downloads; `data/processed/` small outputs for web. Site AOIs: `config/sites/<name>.yaml`.

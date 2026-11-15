@@ -63,7 +63,7 @@ export function Hero() {
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-dust-light">[PRODUCT NAME]</p>
           <h1 className="text-3xl font-semibold leading-tight text-stone-50 sm:text-5xl">Lorem ipsum dolor sit Mars.</h1>
           <p className="mt-3 text-sm text-stone-300 sm:text-base">
-            Consectetur adipiscing elit, sed do eiusmod tempor. Drag, zoom and tilt the real terrain of the red planet.
+            Consectetur adipiscing elit, sed do eiusmod tempor. Drag and zoom the real surface of the red planet.
           </p>
           <div className="mt-5 flex items-center gap-4">
             <button

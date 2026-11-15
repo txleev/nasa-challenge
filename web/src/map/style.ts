@@ -1,4 +1,4 @@
-// Builds the MapLibre style JSON. Layer stack (bottom -> top):
+// Builds the MapLibre style JSON (2D, flat Web Mercator; the DEM is used for hillshade only).
 //   background (Mars dust; shows at the poles) -> Viking colour -> CTX per region -> Viking tint (z9+)
 //   -> hillshade -> labels (one layer per min-zoom band, from feature diameter)
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
@@ -9,14 +9,11 @@ const pm = (file: string) => `pmtiles://${tileUrl(file)}`;
 export const LABEL_BANDS = Array.from({ length: 14 }, (_, i) => i); // min-zoom 0..13
 
 export function buildStyle(regions: Region[], dem: DemInfo): StyleSpecification {
-  // marsdem:// = dem.pmtiles with missing tiles filled from their ancestor (demProtocol.ts), so terrain never drops to 0 m.
+  // marsdem:// = dem.pmtiles with missing tiles filled from their ancestor (demProtocol.ts). 2D only: used for hillshade.
   const demTiles = { tiles: ['marsdem://{z}/{x}/{y}'], minzoom: dem.minzoom, maxzoom: dem.maxzoom };
   const sources: Record<string, SourceSpecification> = {
     viking: { type: 'raster', url: pm(VIKING_FILE), tileSize: 256, attribution: ATTRIBUTION.imagery },
-    // Terrain and hillshade use separate sources (MapLibre recommendation: better quality/perf).
-    // tiles/scripts/demtiles.py writes 512 px lossless-WebP terrain-RGB: global z0-8 + HRSC z9-10 in regions.
-    'dem-terrain': { type: 'raster-dem', ...demTiles, tileSize: 512, encoding: 'mapbox', attribution: `${ATTRIBUTION.elevation} ${ATTRIBUTION.regionalElevation}` },
-    'dem-hillshade': { type: 'raster-dem', ...demTiles, tileSize: 512, encoding: 'mapbox' },
+    'dem-hillshade': { type: 'raster-dem', ...demTiles, tileSize: 512, encoding: 'mapbox', attribution: `${ATTRIBUTION.elevation} ${ATTRIBUTION.regionalElevation}` },
     // Outlines of the regions that have 5 m CTX / 50 m HRSC / 25 cm HiRISE detail.
     regions: {
       type: 'geojson',
@@ -97,15 +94,6 @@ export function buildStyle(regions: Region[], dem: DemInfo): StyleSpecification 
     version: 8,
     projection: { type: 'mercator' },
     glyphs: `${import.meta.env.BASE_URL}fonts/{fontstack}/{range}.pbf`,
-    sky: {
-      // Thin butterscotch Martian atmosphere instead of Earth blue.
-      'sky-color': '#2a120a',
-      'horizon-color': '#c9875f',
-      'fog-color': '#b8724a',
-      'sky-horizon-blend': 0.6,
-      'horizon-fog-blend': 0.6,
-      'fog-ground-blend': 0.85,
-    },
     sources,
     layers,
   };

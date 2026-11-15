@@ -11,6 +11,7 @@ make -C tiles hrsc         # 50 m HRSC terrain per region (feeds dem/quickstart 
 make -C tiles hidtm        # 1 m HiRISE DTMs per focus box (feeds dem/quickstart as z11-15 tiles); rebuild the DEM after
 make -C tiles ctx          # 5 m CTX for regions.json only (+ regions.generated.json)
 make -C tiles hirise       # 25 cm HiRISE for each region's focus box (z13-18)
+make -C tiles layers       # mission heatmaps: slope per region (50 m + 1 m detail), modelled radiation -> data/processed
 make -C tiles all          # everything, in that order
 ```
 
@@ -21,7 +22,7 @@ Downloads go to `data/raw/tiles/`, one file at a time, with resume. Outputs go t
 Flat Web Mercator only (no globe). High detail is built **only for the regions in `regions.json`** (Jezero, Gale).
 Outside them the client caps zoom at 7 (`OUTSIDE_MAX_ZOOM`); when a region is in view it allows zoom 18.
 
-| Zoom (Earth-frame) | Imagery | 3D terrain |
+| Zoom (Earth-frame) | Imagery | Elevation (hillshade + cursor readout; map is 2D only) |
 |---|---|---|
 | 0–6 (qs) / 0–8 (full) | Viking colour: 1.3 km quick-start, 232 m full (global) | MOLA–HRSC blend: 2 km qs z0–6, 200 m full z0–8 |
 | 7–14 | CTX 5 m in regions (overviews from z7), tinted with Viking | HRSC 50 m in regions from global max + 1 to z10, 0.2 m height steps |

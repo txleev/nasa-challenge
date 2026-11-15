@@ -92,3 +92,13 @@ export function worldFitZoom(widthPx: number): number {
 export function bboxIntersects(a: [number, number, number, number], view: [number, number, number, number], marginDeg = 0): boolean {
   return a[0] - marginDeg <= view[2] && a[2] + marginDeg >= view[0] && a[1] - marginDeg <= view[3] && a[3] + marginDeg >= view[1];
 }
+
+/** Web Mercator tile + pixel under lng/lat at zoom z for `size`-px tiles: { x, y, px, py } (px/py fractional). */
+export function mercatorTilePixel(lng: number, lat: number, z: number, size = 512) {
+  const n = 2 ** z;
+  const φ = (Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180;
+  const gx = ((lng + 180) / 360) * n * size;
+  const gy = ((1 - Math.log(Math.tan(φ) + 1 / Math.cos(φ)) / Math.PI) / 2) * n * size;
+  const x = Math.min(n - 1, Math.floor(gx / size)), y = Math.min(n - 1, Math.floor(gy / size));
+  return { x, y, px: gx - x * size, py: gy - y * size };
+}

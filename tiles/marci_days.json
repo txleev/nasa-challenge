@@ -1,0 +1,9 @@
+[
+ {"t": "MY34_Ls152", "member": "K01_K11/K04/K04_day01_zequat.png", "ls": 152.5, "label": "MY34 Ls 152 (2018, before the storm)"},
+ {"t": "MY34_Ls173", "member": "K01_K11/K05/K05_day10_zequat.png", "ls": 173.0, "label": "MY34 Ls 173 (2018, clear)"},
+ {"t": "MY34_Ls186", "member": "K01_K11/K06/K06_day01_zequat.png", "ls": 185.6, "label": "MY34 Ls 186 (2018 storm onset)"},
+ {"t": "MY34_Ls193", "member": "K01_K11/K06/K06_day15_zequat.png", "ls": 193.2, "label": "MY34 Ls 193 (storm spreading)"},
+ {"t": "MY34_Ls210", "member": "K01_K11/K07/K07_day12_zequat.png", "ls": 209.5, "label": "MY34 Ls 210 (global storm at peak)"},
+ {"t": "MY34_Ls230", "member": "K01_K11/K08/K08_day14_zequat.png", "ls": 229.7, "label": "MY34 Ls 230 (storm decaying)"},
+ {"t": "MY34_Ls281", "member": "K01_K11/K11/K11_day01_zequat.png", "ls": 280.8, "label": "MY34 Ls 281 (clearing)"}
+]
