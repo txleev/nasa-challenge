@@ -179,3 +179,12 @@
   .terrain-map__hint { white-space: normal; width: 70%; text-align: center; bottom: 110px; }
   .terrain-map__bottom-right { right: auto; left: 10px; bottom: auto; top: 112px; align-items: flex-start; }
 }
+
+/* Risk pins (clickable): colour repeats the written level, shapes differ for colour-blind readers. */
+.map-marker.is-clickable { pointer-events: auto; cursor: pointer; }
+.map-marker.is-clickable .map-marker__pin { pointer-events: auto; }
+.map-marker--risk-high .map-marker__pin { background: #d7301f; color: #fff; border-color: #fff; border-radius: 4px; }
+.map-marker--risk-medium .map-marker__pin { background: #f4b400; color: #1b1411; border-color: #1b1411; border-radius: 4px; }
+.map-marker--risk-info .map-marker__pin { background: #3b6fd8; color: #fff; border-color: #fff; }
+.map-marker.is-selected .map-marker__pin { outline: 3px solid #fff; outline-offset: 2px; transform: translateX(-50%) scale(1.15); }
+.map-marker.is-selected { z-index: 2; }

@@ -23,6 +23,8 @@ export default function App() {
     setScreen('map');
   };
   const closeTrip = useCallback(() => setTrip(null), []);
+  const [tripUpdate, setTripUpdate] = useState<Trip | null>(null);
+  const changeTrip = useCallback((t: Trip) => { setTrip(t); setTripUpdate(t); }, []);
 
   return (
     <div className="relative h-[100svh] w-full overflow-hidden bg-space">
@@ -42,13 +44,13 @@ export default function App() {
       {mapUsed && (
         <div className="absolute inset-0" style={{ visibility: screen === 'map' ? 'visible' : 'hidden' }} aria-hidden={screen !== 'map'}>
           <Suspense fallback={loading}>
-            <MarsMap target={target} tabRequest={tabRequest} onOpenTrip={setTrip} onHome={() => setScreen('globe')} />
+            <MarsMap target={target} tabRequest={tabRequest} onOpenTrip={setTrip} tripUpdate={tripUpdate} onHome={() => setScreen('globe')} />
           </Suspense>
         </div>
       )}
       {trip && (
         <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-space text-sm text-stone-400" role="status">Loading the 3D view…</div>}>
-          <TripView trip={trip} onClose={closeTrip} />
+          <TripView trip={trip} onClose={closeTrip} onChange={changeTrip} />
         </Suspense>
       )}
     </div>

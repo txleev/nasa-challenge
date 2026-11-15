@@ -128,11 +128,16 @@ export function useTripPlanner(getMap: () => MLMap | undefined, loaded: boolean,
     flyTo({ center: cam?.center ?? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: Math.min(cam?.zoom ?? 9, 16), bearing: 0 });
   }, [getMap, flyTo]);
 
+  const replace = useCallback((t: Trip) => setTrip((cur) => (cur.id === t.id ? t : cur)), []);
+
   return {
-    trip, adding, saved, past, stats, editable,
+    trip, adding, replace, saved, past, stats, editable,
     setAdding,
     setName: (name: string) => setTrip((t) => ({ ...t, name, savedAt: undefined })),
     setNotes: (notes: string) => setTrip((t) => ({ ...t, notes, savedAt: undefined })),
+    setStart: (start: Trip['start']) => setTrip((t) => ({ ...t, start, savedAt: undefined })),
+    setWaypoints: (waypoints: Trip['waypoints']) => setTrip((t) => ({ ...t, waypoints, savedAt: undefined })),
+    setStay: (i: number, h: number) => setTrip((t) => ({ ...t, savedAt: undefined, waypoints: t.waypoints.map((w, k) => (k === i ? { ...w, stayHours: Math.max(0, h) } : w)) })),
     setMode: (mode: TravelMode) => setTrip((t) => ({ ...t, mode, savedAt: undefined })),
     undo: () => setTrip((t) => ({ ...t, savedAt: undefined, waypoints: t.waypoints.slice(0, -1) })),
     removeAt: (i: number) => setTrip((t) => ({ ...t, savedAt: undefined, waypoints: t.waypoints.filter((_, k) => k !== i) })),

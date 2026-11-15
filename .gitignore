@@ -20,3 +20,4 @@ dist
 .DS_Store
 tools/cache/
 .playwright-mcp/
+.env.local

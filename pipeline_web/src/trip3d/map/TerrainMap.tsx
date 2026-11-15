@@ -21,6 +21,9 @@ interface Props {
   picking?: string | null
   onProbe: (p: Point | null) => void
   onTap?: (p: Point) => void
+  onMarker?: (id: string) => void
+  /** Coloured stretches over the route. */
+  highlights?: { points: Point[]; color: number }[]
   /** Extra controls rendered at the top of the right-hand column (e.g. the Layers button). */
   controls?: ReactNode
   legend?: ReactNode
@@ -34,12 +37,13 @@ function niceScale(pxPerKm: number) {
 }
 
 /** Full-bleed terrain map with its own view controls and scale. */
-export default function TerrainMap({ data, images, start, overlays, sun, path, route, markers, focus, fit, picking, onProbe, onTap, controls, legend, placeName = 'the trip area' }: Props) {
+export default function TerrainMap({ data, images, start, overlays, sun, path, route, markers, focus, fit, picking, onProbe, onTap, onMarker, highlights, controls, legend, placeName = 'the trip area' }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const labelsRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<MapScene | null>(null)
   const probeRef = useRef(onProbe)
   const tapRef = useRef(onTap)
+  const markerRef = useRef(onMarker)
   const startRef = useRef(start)
   const [is3d, setIs3d] = useState(false)
   const [exaggeration, setExaggeration] = useState(2)
@@ -49,7 +53,8 @@ export default function TerrainMap({ data, images, start, overlays, sun, path, r
   useEffect(() => {
     probeRef.current = onProbe
     tapRef.current = onTap
-  }, [onProbe, onTap])
+    markerRef.current = onMarker
+  }, [onProbe, onTap, onMarker])
 
   useEffect(() => {
     const scene = new MapScene(wrapRef.current!, labelsRef.current!, data.site, data.textures, images, startRef.current, {
@@ -58,6 +63,7 @@ export default function TerrainMap({ data, images, start, overlays, sun, path, r
       onInteract: () => setShowHint(false),
       onProbe: (p) => probeRef.current(p),
       onTap: (p) => tapRef.current?.(p),
+      onMarker: (id) => markerRef.current?.(id),
     })
     sceneRef.current = scene
     return () => {
@@ -71,6 +77,7 @@ export default function TerrainMap({ data, images, start, overlays, sun, path, r
   useEffect(() => sceneRef.current?.setPath(path), [path, data, images])
   useEffect(() => sceneRef.current?.setRoute(route), [route, data, images])
   useEffect(() => sceneRef.current?.setMarkers(markers), [markers, data, images])
+  useEffect(() => sceneRef.current?.setHighlights(highlights ?? []), [highlights, data, images])
   useEffect(() => sceneRef.current?.setExaggeration(exaggeration), [exaggeration, data, images])
   useEffect(() => {
     if (focus) sceneRef.current?.flyTo(focus.point)
@@ -91,7 +98,7 @@ export default function TerrainMap({ data, images, start, overlays, sun, path, r
       className={`terrain-map ${picking ? 'is-picking' : ''}`}
       role="application"
       tabIndex={0}
-      aria-label={`3D terrain of ${placeName}. Two-finger scroll up or down to tilt, left or right to rotate, pinch to zoom, drag to move. Keyboard: arrows move, plus and minus zoom, Q and E rotate, Page Up and Page Down tilt, N faces north.`}
+      aria-label={`3D terrain of ${placeName}. Two-finger scroll or pinch to zoom, swipe sideways to rotate, shift and scroll to tilt, drag to move. Keyboard: arrows move, plus and minus zoom, Q and E rotate, Page Up and Page Down tilt, N faces north.`}
     >
       <div ref={labelsRef} className="terrain-map__labels" aria-hidden="true" />
 
@@ -140,7 +147,7 @@ export default function TerrainMap({ data, images, start, overlays, sun, path, r
       {picking ? (
         <div className="terrain-map__hint terrain-map__hint--pick">{picking}</div>
       ) : (
-        <div className={`terrain-map__hint ${showHint ? '' : 'is-hidden'}`}>Two-finger scroll ↕ tilts · ↔ rotates · pinch to zoom · drag to move</div>
+        <div className={`terrain-map__hint ${showHint ? '' : 'is-hidden'}`}>Scroll or pinch to zoom · swipe ↔ to rotate · shift + scroll to tilt · drag to move</div>
       )}
 
       <div className="terrain-map__bottom-right" data-map-ui>

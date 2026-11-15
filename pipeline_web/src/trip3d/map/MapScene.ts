@@ -16,7 +16,10 @@ export interface Point {
 export interface MapMarker extends Point {
   label: string
   title: string
-  kind: 'landing' | 'rover' | 'start' | 'end' | 'feature' | 'hover'
+  kind: 'landing' | 'rover' | 'start' | 'end' | 'feature' | 'hover' | 'risk-high' | 'risk-medium' | 'risk-info'
+  /** Clickable markers report this id through onMarker. */
+  id?: string
+  selected?: boolean
 }
 
 export interface MapOverlays {
@@ -35,6 +38,8 @@ export interface MapSceneCallbacks {
   onProbe?: (p: Point | null) => void
   /** Click / tap on the ground (no drag). */
   onTap?: (p: Point) => void
+  /** Click on a marker that has an id. */
+  onMarker?: (id: string) => void
 }
 
 const MAX_PITCH = 60
@@ -51,6 +56,8 @@ const TILE_M_PER_PX = 3
 const TILE_SEGMENTS = 48
 const MAX_TILES = 80
 const TAP_SLOP = 5 // px
+/** Degrees of rotation per pixel of sideways two-finger swipe (low on purpose: rotating by accident is disorienting). */
+const ROTATE_PER_PX = 0.06
 
 const UI_SELECTOR = 'button, input, label, select, a, [data-map-ui]'
 const wrapDeg = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180
@@ -260,6 +267,18 @@ export class MapScene {
     ])
   }
 
+  /** Coloured stretches drawn over the route (risk areas). */
+  setHighlights(runs: { points: Point[]; color: number }[]) {
+    for (let i = 0; i < this.highlightCount; i++) this.setLine(`hl:${i}`, null, [])
+    runs.forEach((r, i) => this.setLine(`hl:${i}`, r.points, [
+      [0x1b1411, 9, 6, 0.55],
+      [r.color, 6, 7, 1],
+    ]))
+    this.highlightCount = runs.length
+  }
+
+  private highlightCount = 0
+
   setSun(sun: SunAngles) {
     this.sunAngles = sun
     this.applyLighting()
@@ -308,8 +327,14 @@ export class MapScene {
     this.labels.replaceChildren()
     this.markers = markers.map((m) => {
       const el = document.createElement('div')
-      el.className = `map-marker map-marker--${m.kind}`
+      el.className = `map-marker map-marker--${m.kind}${m.selected ? ' is-selected' : ''}`
       el.title = m.title
+      if (m.id) {
+        const id = m.id
+        el.dataset.mapUi = ''
+        el.classList.add('is-clickable')
+        el.addEventListener('click', (e) => { e.stopPropagation(); this.cb.onMarker?.(id) })
+      }
       const pin = document.createElement('span')
       pin.className = 'map-marker__pin'
       pin.textContent = m.label
@@ -778,17 +803,19 @@ export class MapScene {
     }
     const isUi = (target: EventTarget | null) => target instanceof Element && !!target.closest(UI_SELECTOR)
 
-    // Trackpad: two-finger scroll up/down tilts, left/right rotates; pinch (ctrl + wheel) zooms.
+    // Trackpad, the usual way: two-finger scroll and pinch (ctrl + wheel) zoom; a clearly sideways swipe rotates
+    // slowly; shift + scroll tilts. A mouse wheel zooms.
     on(
       'wheel',
       (e: WheelEvent) => {
         if (isUi(e.target)) return
         e.preventDefault()
         const k = e.deltaMode === 1 ? 16 : 1
-        if (e.ctrlKey) this.setZoom(this.zoom * Math.exp(-e.deltaY * k * 0.01))
-        else if (e.shiftKey && e.deltaX === 0) this.rotateBy(e.deltaY * k * 0.25)
-        else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.rotateBy(-e.deltaX * k * 0.25)
-        else this.setPitch(this.targetPitch + e.deltaY * k * 0.25)
+        const dx = e.deltaX * k, dy = e.deltaY * k
+        if (e.ctrlKey) this.setZoom(this.zoom * Math.exp(-dy * 0.01))
+        else if (e.shiftKey) this.setPitch(this.targetPitch + (dy || dx) * 0.15)
+        else if (Math.abs(dx) > 2 * Math.abs(dy)) this.rotateBy(-dx * ROTATE_PER_PX)
+        else this.setZoom(this.zoom * Math.exp(-Math.max(-60, Math.min(60, dy)) * 0.0025))
         this.interact()
       },
       { passive: false },
@@ -803,7 +830,7 @@ export class MapScene {
     on('gesturechange', (e: Event & { scale: number; rotation: number }) => {
       e.preventDefault()
       this.setZoom(gesture.zoom * e.scale)
-      this.rotateBy(e.rotation - gesture.rotation)
+      this.rotateBy((e.rotation - gesture.rotation) * 0.4)
       gesture.rotation = e.rotation
       this.interact()
     })
@@ -829,8 +856,8 @@ export class MapScene {
       if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < TAP_SLOP) return
       drag.moved = true
       if (drag.rotate) {
-        this.targetHeading = this.heading = this.heading - dx * 0.35
-        this.setPitch(this.targetPitch - dy * 0.3)
+        this.targetHeading = this.heading = this.heading - dx * 0.15
+        this.setPitch(this.targetPitch - dy * 0.2)
         this.pitch = this.targetPitch
       } else {
         this.pan(dx, dy)
@@ -895,7 +922,7 @@ export class MapScene {
           const twist = Math.abs(dAng) * next.dist * 0.5
           const swipe = Math.abs(next.midY - touch.midY)
           if (twist > pinch && twist > swipe) {
-            this.targetHeading = this.heading = this.heading - dAng / DEG
+            this.targetHeading = this.heading = this.heading - (dAng / DEG) * 0.5
             this.dirty = true
           } else if (pinch > swipe) this.setZoom(this.zoom * (next.dist / touch.dist))
           else this.setPitch(this.targetPitch - (next.midY - touch.midY) * 0.4)

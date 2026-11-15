@@ -17,6 +17,8 @@ export interface LegSummary {
 
 export interface TripRoute {
   points: XY[];
+  /** The routed line of each leg (same order as legs). */
+  legPoints: XY[][];
   legs: LegSummary[];
   distanceKm: number;
   surfaceKm: number;
@@ -62,6 +64,7 @@ export function routeTrip(site: Site, trip: Trip, toKm: (lon: number, lat: numbe
   }
   return {
     points: parts.flatMap((p) => p.pts),
+    legPoints: parts.map((p) => p.pts),
     legs: parts.map((p) => p.leg),
     distanceKm,
     surfaceKm: sum((m) => m.surfaceKm),

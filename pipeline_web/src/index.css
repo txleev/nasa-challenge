@@ -14,3 +14,35 @@ html { scroll-behavior: smooth; }
 }
 .maplibregl-ctrl-attrib { font-size: 10px; }
 .maplibregl-ctrl-bottom-right { bottom: 28px; }
+
+/* ------------------------------------------------------------------ Indira theme (feat/indira-layout)
+   One light, warm theme for every working screen (2D map, trip planner, 3D trip view, dashboard), taken from
+   frontend/src/styles/global.css on that branch. The app's components use Tailwind's stone/amber scales for
+   "panel" and "text" roles; inside .theme-indira those scales are remapped to Indira's tokens, so the dark
+   panels become her light cards without rewriting every class. Dark steps (900/950) become surfaces, light
+   steps (50-300) become ink. The globe landing stays outside: its text sits directly on the space scene. */
+.theme-indira {
+  --color-stone-50: #1f1b18;
+  --color-stone-100: #2b2724; /* ink */
+  --color-stone-200: #3d3733;
+  --color-stone-300: #5e5752; /* text-2 */
+  --color-stone-400: #7a716a; /* muted */
+  --color-stone-500: #857c75;
+  --color-stone-600: #cfc8c1; /* border */
+  --color-stone-700: #e6e0da; /* hairline, hover */
+  --color-stone-800: #f3efeb; /* inputs, inner rows (surface-2) */
+  --color-stone-900: #ffffff; /* panels */
+  --color-stone-950: #ffffff;
+  --color-amber-100: #6b4300;
+  --color-amber-200: #8a4b00; /* warnings as text */
+  --color-amber-300: #a9431b; /* links: accent ink */
+  --color-sky-200: #1d5c61;
+  --color-red-200: #8a2017;
+  --color-red-300: #a3271c;
+  --color-dust: #d9643a; /* accent */
+  --color-dust-light: #a9431b; /* accent as text on light */
+  font-family: Inter, 'Helvetica Neue', Arial, ui-sans-serif, system-ui, sans-serif;
+}
+/* Indira's panel edge: 1.5px warm border on floating panels. */
+.theme-indira .backdrop-blur { border: 1.5px solid #cfc8c1; }
+.theme-indira :focus-visible { outline-color: #d9643a; }
