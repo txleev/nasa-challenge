@@ -4,7 +4,7 @@ A Mars mission planner for mission managers, built for NASA Space Apps 2026 ("In
 
 ## Demo
 
-<video src="docs/demo/trip-planning-3d-rover-dark.mp4" controls muted playsinline width="100%"></video>
+<video src="docs/demo/trip-planning-3d-rover-dark.gif" controls muted playsinline width="100%"></video>
 
 If the player does not show, [download the demo video (MP4, 20 s)](docs/demo/trip-planning-3d-rover-dark.mp4).
 
