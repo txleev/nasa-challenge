@@ -21,7 +21,7 @@ export function RiskSpotList({ map, selected, onSelect, compact }: { map: RiskMa
     const row = (s: RiskSpot) => (
       <li key={s.id}>
         <button onClick={() => onSelect(s.id)} aria-pressed={selected === s.id}
-          className={`grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left ${selected === s.id ? 'bg-[#fbede6]' : 'bg-[#f7f4f1] hover:bg-[#efe9e3]'}`}>
+          className={`grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left an-spot ${selected === s.id ? 'is-selected' : ''}`}>
           <SpotPin s={s} />
           <span className="font-semibold">{s.title}</span>
           <span className={`an-chip an-chip--${s.level}`}>{s.level === 'Info' ? 'Info' : s.level}</span>

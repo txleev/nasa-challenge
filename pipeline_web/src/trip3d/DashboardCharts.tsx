@@ -1,19 +1,32 @@
 // Charts for the full analysis dashboard: what moved the score, the route profile (elevation, slope, cosmic ray
 // dose rate) with the risk stretches, the sol-by-sol timeline, and daylight over the Mars year. Inline SVG, one
-// axis per chart, hover tooltips, colour never alone (bands and series are labelled). Light surface (Indira theme).
+// axis per chart, hover tooltips, colour never alone (bands and series are labelled). Light and dark palettes follow the theme switch.
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Analysis, Band } from './analysis';
 import { daylight, dateFromMsd, formatHour, localSol, msdFromDate, orbit } from './lib/marsTime';
 import type { RiskMap } from './riskMap';
 import { DUST_SEASON, inDustSeason, type Schedule, type SeasonSample, type SeasonWindow } from './schedule';
+import { useTheme } from '../theme';
 
-// Validated (dataviz validate_palette, light, surface #ffffff): blue / orange / violet. Indira theme = light.
-const C = { move: '#2a78d6', stay: '#eb6834', wait: '#6250d6', series: '#2a78d6' };
+// Validated with dataviz validate_palette per theme: light on #ffffff, dark on #1c1917 (blue / orange / violet).
+const PALETTE = {
+  light: {
+    C: { move: '#2a78d6', stay: '#eb6834', wait: '#6250d6', series: '#2a78d6' },
+    INK: { primary: '#2b2724', secondary: '#5e5752', muted: '#7a716a', grid: '#e6e0da', surface: '#ffffff' },
+    NIGHT: '#ebe5df', DAYLIGHT: '#fbe3b8', HOVER: '#f3efeb',
+  },
+  dark: {
+    C: { move: '#3987e5', stay: '#d95926', wait: '#9085e9', series: '#3987e5' },
+    INK: { primary: '#f5f5f4', secondary: '#a8a29e', muted: '#78716c', grid: '#44403c', surface: '#1c1917' },
+    NIGHT: '#0c0a09', DAYLIGHT: '#57534e', HOVER: '#292524',
+  },
+};
+/** Colours for the current theme (call inside a component so a theme switch re-renders the chart). */
+const usePalette = () => PALETTE[useTheme()];
 // Status palette (reserved for risk, always with a written label).
 const S = { critical: '#d03b3b', warning: '#fab219', good: '#0ca30c', neutral: '#8a8a85' };
 const BAND_COLOR: Record<Band, string> = { High: S.critical, Medium: S.warning, Low: S.good };
-const INK = { primary: '#2b2724', secondary: '#5e5752', muted: '#7a716a', grid: '#e6e0da', surface: '#ffffff' };
-const NIGHT = '#ebe5df', DAYLIGHT = '#fbe3b8';
+
 const W = 720;
 const PAD = { l: 52, r: 16, t: 14, b: 26 };
 /** Local mean solar time runs 0–24 "Mars hours" per sol. */
@@ -69,6 +82,7 @@ const svgX = (e: React.MouseEvent<SVGSVGElement>, w = W) => {
 // ---------------------------------------------------------------- 1. what moved the score
 
 export function ScoreChart({ a }: { a: Analysis['assessment'] }) {
+  const { INK, HOVER } = usePalette();
   const [hover, setHover] = useState<string | null>(null);
   const pen = { High: 35, Medium: 15, Low: 0 } as const;
   const rows = [...a.factors].sort((x, y) => pen[y.likelihood] - pen[x.likelihood]);
@@ -91,7 +105,7 @@ export function ScoreChart({ a }: { a: Analysis['assessment'] }) {
             const y = 6 + i * rowH, p = pen[f.likelihood];
             return (
               <g key={f.id} onMouseEnter={() => setHover(f.id)} onMouseLeave={() => setHover(null)}>
-                <rect x={0} y={y - 3} width={W} height={rowH} fill={hover === f.id ? '#f3efeb' : 'transparent'} />
+                <rect x={0} y={y - 3} width={W} height={rowH} fill={hover === f.id ? HOVER : 'transparent'} />
                 <text x={x0 - 10} y={y + 14} fill={INK.primary} fontSize={12} textAnchor="end">{f.title}</text>
                 {p > 0
                   ? <rect x={sx(0)} y={y + 3} width={sx(p) - sx(0)} height={16} rx={4} fill={BAND_COLOR[f.likelihood]} />
@@ -112,6 +126,7 @@ export function ScoreChart({ a }: { a: Analysis['assessment'] }) {
 type Lim = { soft: number; nogo: number };
 
 export function ProfileCharts({ risk, lim }: { risk: RiskMap; lim: Lim }) {
+  const { C, INK } = usePalette();
   const [hx, setHx] = useState<number | null>(null);
   const pts = useMemo(() => {
     const s = risk.samples;
@@ -207,6 +222,7 @@ export function ProfileCharts({ risk, lim }: { risk: RiskMap; lim: Lim }) {
 // ---------------------------------------------------------------- 3. sol-by-sol timeline
 
 export function TimelineChart({ sched, lat, lonE }: { sched: Schedule; lat: number; lonE: number }) {
+  const { C, INK, NIGHT, DAYLIGHT } = usePalette();
   const [hover, setHover] = useState<{ x: number; text: string } | null>(null);
   const sol0 = localSol(sched.startMsd, lonE);
   const lastT = sched.segments.at(-1)?.t1 ?? sched.startMsd;
@@ -283,6 +299,7 @@ export function TimelineChart({ sched, lat, lonE }: { sched: Schedule; lat: numb
 // ---------------------------------------------------------------- 4. daylight over the Mars year
 
 export function SeasonChart({ curve, best, startMsd }: { curve: SeasonSample[]; best: SeasonWindow | null; startMsd: number }) {
+  const { C, INK } = usePalette();
   const [hx, setHx] = useState<number | null>(null);
   if (curve.length < 2) return null;
   const h = 170, m0 = curve[0].msd, m1 = curve[curve.length - 1].msd;

@@ -20,8 +20,10 @@ html { scroll-behavior: smooth; }
    frontend/src/styles/global.css on that branch. The app's components use Tailwind's stone/amber scales for
    "panel" and "text" roles; inside .theme-indira those scales are remapped to Indira's tokens, so the dark
    panels become her light cards without rewriting every class. Dark steps (900/950) become surfaces, light
-   steps (50-300) become ink. The globe landing stays outside: its text sits directly on the space scene. */
-.theme-indira {
+   steps (50-300) become ink. The globe landing stays outside: its text sits directly on the space scene.
+   Dark theme (data-theme="dark" on <html>, see theme.tsx): the remap is off, so Tailwind's own dark stone
+   scale and the original dust accent apply again. */
+:root:not([data-theme="dark"]) .theme-indira {
   --color-stone-50: #1f1b18;
   --color-stone-100: #2b2724; /* ink */
   --color-stone-200: #3d3733;
@@ -41,8 +43,12 @@ html { scroll-behavior: smooth; }
   --color-red-300: #a3271c;
   --color-dust: #d9643a; /* accent */
   --color-dust-light: #a9431b; /* accent as text on light */
-  font-family: Inter, 'Helvetica Neue', Arial, ui-sans-serif, system-ui, sans-serif;
 }
+.theme-indira { font-family: Inter, 'Helvetica Neue', Arial, ui-sans-serif, system-ui, sans-serif; }
 /* Indira's panel edge: 1.5px warm border on floating panels. */
 .theme-indira .backdrop-blur { border: 1.5px solid #cfc8c1; }
+[data-theme="dark"] .theme-indira .backdrop-blur { border-color: #44403c; }
+/* Screen background behind the 3D scene while it loads. */
+.trip3d-bg { background: #edeae6; }
+[data-theme="dark"] .trip3d-bg { background: var(--color-space); }
 .theme-indira :focus-visible { outline-color: #d9643a; }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MODES, type TravelMode } from '../trips/modes';
 import { WaypointEditor } from '../trips/WaypointEditor';
+import { ThemeToggle } from '../theme';
 import type { Trip } from '../trips/types';
 import { fmtHours, fmtKm, fmtM, fmtSols, Profile } from '../trips/format';
 import { formatLat, formatLon } from '../map/mars';
@@ -71,10 +72,11 @@ export default function TripView({ trip, onClose, onChange }: { trip: Trip; onCl
   }, [geoKey]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Escape closes the dashboard first (its own handler); only without it open does Escape leave the 3D view.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !dashboard && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, dashboard]);
 
   const site = built?.data.site;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -226,7 +228,7 @@ export default function TripView({ trip, onClose, onChange }: { trip: Trip; onCl
   } : null;
 
   return (
-    <div className="trip3d theme-indira fixed inset-0 z-50 bg-[#edeae6] text-stone-200">
+    <div className="trip3d theme-indira trip3d-bg fixed inset-0 z-50 text-stone-200">
       {built && markers.length > 0 ? (
         <TerrainMap
           data={built.data} images={built.images} start={markers[0]} overlays={overlays} sun={null}
@@ -275,6 +277,7 @@ export default function TripView({ trip, onClose, onChange }: { trip: Trip; onCl
       <div className={`pointer-events-none absolute left-3 top-3 bottom-3 z-10 flex max-w-[92vw] flex-col gap-2 ${open ? 'w-[28rem]' : 'w-auto'}`}>
         <div className="pointer-events-auto flex gap-2">
           <button onClick={onClose} className="rounded-md bg-stone-900/90 px-3 py-2 text-sm text-stone-100 shadow-lg hover:bg-stone-800">← Back to map</button>
+          <ThemeToggle />
           <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="rounded-md bg-stone-900/90 px-3 py-2 text-sm text-stone-100 shadow-lg hover:bg-stone-800">{open ? 'Hide details' : 'Trip details'}</button>
         </div>
         {open && (
