@@ -2,7 +2,8 @@
 // the HiRISE / CTX / Viking raster archives. Output is the nested-grid `Site` the terrain scene (MapScene) draws:
 // four square levels around the trip, each 2-4x wider and coarser than the one inside it.
 import { PMTiles } from 'pmtiles';
-import { CTX_TINT_OPACITY, DEM_FILE, VIKING_FILE, tileUrl, type Region } from '../map/config';
+import { DEM_FILE, VIKING_FILE, tileUrl, type Region } from '../map/config';
+import { gradeLevels, luminance, type LevelPicture } from './surfaceGrade';
 import { DEM_TILE_SIZE, demTile, ensureDem } from '../map/demProtocol';
 import { MARS_RADIUS_KM, normalizeLon } from '../map/mars';
 import { deriveGrid, type Grid, type Site } from './lib/terrain';
@@ -104,8 +105,10 @@ interface RasterSrc {
   min: number;
   max: number;
   label: string;
-  /** Greyscale detail imagery gets the Viking colour tint, like on the 2D map. */
+  /** Greyscale detail imagery (HiRISE, CTX); all pictures are graded to one Mars colour ramp (surfaceGrade.ts). */
   grey: boolean;
+  /** Native ground pixel, metres (tone-matching block size). */
+  mPerPx: number;
   /** Only used when the level needs at least this zoom. */
   fromZoom: number;
   bbox?: [number, number, number, number];
@@ -120,6 +123,8 @@ interface TileSet {
 }
 
 const rasterCache = new Map<string, Promise<RasterSrc | null>>();
+/** Viking MDIM 2.1 ground pixel, metres (the base under the detail imagery). */
+const VIKING_M_PER_PX = 232;
 function rasterSrc(file: string, rest: Omit<RasterSrc, 'archive' | 'min' | 'max'>): Promise<RasterSrc | null> {
   let p = rasterCache.get(file);
   if (!p) {
@@ -157,13 +162,17 @@ async function loadTiles(src: RasterSrc, b: BBox, wantZ: number): Promise<TileSe
   return { z, size: first.size, r, w: r.x1 - r.x0 + 1, tiles: got.map((g) => (g && g.size === first.size ? g.px : null)), src };
 }
 
-/** One picture for a level, north up, in the level's own km frame (the tiles are Web Mercator, so resample). */
-function compose(spec: GridSpec, tex: number, sets: TileSet[], used: Set<string>): HTMLCanvasElement {
+/** One picture for a level, north up, in the level's own km frame (the tiles are Web Mercator, so resample).
+ *  Raw pixels plus which source each came from; the colour grade (surfaceGrade.ts) is applied afterwards. */
+function compose(spec: GridSpec, tex: number, sets: TileSet[], used: Set<string>, mpp: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; out: ImageData; pic: LevelPicture } {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = tex;
   const ctx = canvas.getContext('2d')!;
   const out = ctx.createImageData(tex, tex);
   const o = out.data;
+  const srcOf = new Uint8Array(tex * tex).fill(255);
+  const underSrc = new Uint8Array(tex * tex).fill(255);
+  const underLum = new Float32Array(tex * tex).fill(NaN);
   const b = spec.bbox;
   // Per set: global pixel column / row for each output column / row.
   const cols = sets.map((s) => Float64Array.from({ length: tex }, (_, i) => mercX(normalizeLon(b.lonW + ((i + 0.5) / tex) * (b.lonE - b.lonW)), s.z, s.size)));
@@ -195,25 +204,36 @@ function compose(spec: GridSpec, tex: number, sets: TileSet[], used: Set<string>
         const t = tileOf(base, i, j);
         r = t[kb]; g = t[kb + 1]; bl = t[kb + 2];
         hit[base] = true;
+        srcOf[j * tex + i] = base;
       }
+      // Finest source with data wins; the next one with data under it is kept for tone matching.
+      let chosen = -1;
       for (let n = 0; n < base; n++) {
         const k = look(n, i, j);
         if (k < 0) continue;
         const t = tileOf(n, i, j);
         if (t[k] + t[k + 1] + t[k + 2] < 24) continue; // near-black = no data in the HiRISE / CTX mosaics (lossy tiles, so not exactly 0)
-        const tint = sets[n].src.grey && kb >= 0 ? CTX_TINT_OPACITY : 0;
-        r = t[k] * (1 - tint) + r * tint;
-        g = t[k + 1] * (1 - tint) + g * tint;
-        bl = t[k + 2] * (1 - tint) + bl * tint;
-        hit[n] = true;
+        if (chosen < 0) {
+          chosen = n;
+          r = t[k]; g = t[k + 1]; bl = t[k + 2];
+          hit[n] = true;
+          srcOf[j * tex + i] = n;
+          continue;
+        }
+        underSrc[j * tex + i] = n;
+        underLum[j * tex + i] = luminance(t[k], t[k + 1], t[k + 2]);
         break;
+      }
+      if (chosen >= 0 && underSrc[j * tex + i] === 255 && kb >= 0) {
+        const t = tileOf(base, i, j);
+        underSrc[j * tex + i] = base;
+        underLum[j * tex + i] = luminance(t[kb], t[kb + 1], t[kb + 2]);
       }
       o[p] = r; o[p + 1] = g; o[p + 2] = bl; o[p + 3] = 255;
     }
   }
-  ctx.putImageData(out, 0, 0);
   sets.forEach((s, n) => hit[n] && used.add(s.src.label));
-  return canvas;
+  return { canvas, ctx, out, pic: { rgba: o, w: tex, src: srcOf, underSrc, underLum, baseIdx: base, srcKey: sets.map((s) => s.src.label), srcM: sets.map((s) => s.src.mPerPx), mpp } };
 }
 
 // ---------------------------------------------------------------- site
@@ -268,21 +288,29 @@ export async function buildTripSite(points: { lon: number; lat: number }[], suit
   onProgress('Loading imagery…');
   const regions: Region[] = await fetch(`${import.meta.env.BASE_URL}data/regions.generated.json`).then((r) => (r.ok ? r.json() : []), () => []);
   const detail = (await Promise.all(regions.flatMap((r) => [
-    r.hiriseUrl && r.hiriseBbox ? rasterSrc(r.hiriseUrl, { label: `HiRISE orthoimage 25 cm (${r.name})`, grey: true, fromZoom: (r.hiriseMinZoom ?? 13) - 1, bbox: r.hiriseBbox }) : null,
-    r.imageryUrl ? rasterSrc(r.imageryUrl, { label: `CTX mosaic 5 m (${r.name})`, grey: true, fromZoom: r.imageryMinZoom - 1, bbox: r.bbox }) : null,
+    r.hiriseUrl && r.hiriseBbox ? rasterSrc(r.hiriseUrl, { label: `HiRISE orthoimage 25 cm (${r.name})`, grey: true, mPerPx: 0.25, fromZoom: (r.hiriseMinZoom ?? 13) - 1, bbox: r.hiriseBbox }) : null,
+    r.imageryUrl ? rasterSrc(r.imageryUrl, { label: `CTX mosaic 5 m (${r.name})`, grey: true, mPerPx: 5, fromZoom: r.imageryMinZoom - 1, bbox: r.bbox }) : null,
   ]))).filter((s): s is RasterSrc => !!s).sort((a, b) => b.fromZoom - a.fromZoom); // HiRISE before CTX
-  const viking = await rasterSrc(VIKING_FILE, { label: 'Viking MDIM 2.1 colour mosaic, 232 m', grey: false, fromZoom: 0 });
+  const viking = await rasterSrc(VIKING_FILE, { label: 'Viking MDIM 2.1 colour mosaic, 232 m', grey: false, mPerPx: VIKING_M_PER_PX, fromZoom: 0 });
   const used = new Set<string>();
   const images = {} as SiteImages;
+  const composed = {} as Record<LevelKey, ReturnType<typeof compose>>;
   for (const L of LEVELS) {
     const spec = specs[L.key];
     const mpp = ((spec.image.x1 - spec.image.x0) * 1000) / L.tex;
     const wantZ = Math.ceil(Math.log2((CIRCUMFERENCE_M * Math.cos((lat0 * Math.PI) / 180)) / (256 * mpp)));
     const sets = (await Promise.all([...detail, ...(viking ? [viking] : [])].map((s) => loadTiles(s, spec.bbox, s === viking ? Math.max(wantZ, 0) : wantZ)))).filter((s): s is TileSet => !!s);
     // Viking must stay last for compose(); if it failed to load, the detail sets are used untinted.
-    if (!viking || sets[sets.length - 1]?.src !== viking) sets.push({ z: 0, size: 256, r: { x0: 0, x1: -1, y0: 0, y1: -1 }, w: 0, tiles: [], src: { label: '', grey: false, fromZoom: 0 } as RasterSrc });
-    images[L.key] = compose(spec, L.tex, sets, used);
+    if (!viking || sets[sets.length - 1]?.src !== viking) sets.push({ z: 0, size: 256, r: { x0: 0, x1: -1, y0: 0, y1: -1 }, w: 0, tiles: [], src: { label: '', grey: false, fromZoom: 0, mPerPx: VIKING_M_PER_PX } as RasterSrc });
+    composed[L.key] = compose(spec, L.tex, sets, used, mpp);
     await breathe();
+  }
+  // Indira's colour correction: one tone match per source (shared by all levels), one stretch (from the wide level), Mars ramp.
+  gradeLevels(LEVELS.map((L) => composed[L.key].pic), LEVELS.findIndex((L) => L.key === 'wide'));
+  for (const L of LEVELS) {
+    const c = composed[L.key];
+    c.ctx.putImageData(c.out, 0, 0);
+    images[L.key] = c.canvas;
   }
   used.delete('');
 

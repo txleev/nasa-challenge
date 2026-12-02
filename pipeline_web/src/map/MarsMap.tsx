@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { ThemeToggle } from '../theme';
 import Map, { type MapRef } from 'react-map-gl/maplibre';
 import maplibregl, { type Map as MLMap } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
@@ -43,6 +44,8 @@ interface Props {
   /** Open a side panel when it changes (e.g. "Plan a trip" on the globe). */
   tabRequest?: { tab: PanelTab; sub?: 'plan' | 'past'; nonce: number } | null;
   onOpenTrip?: (trip: Trip) => void;
+  /** Edits made in the 3D view, applied back to the planner. */
+  tripUpdate?: Trip | null;
   /** Back to the globe. */
   onHome?: () => void;
 }
@@ -55,7 +58,7 @@ const initialZoom = () => worldFitZoom(window.innerWidth);
 
 let demInfo: Promise<DemInfo> | null = null; // protocol registered once per page
 
-export default function MarsMap({ apiRef, onFirstRender, onUserInteract, target, tabRequest, onOpenTrip, onHome }: Props) {
+export default function MarsMap({ apiRef, onFirstRender, onUserInteract, target, tabRequest, onOpenTrip, tripUpdate, onHome }: Props) {
   ensureProtocol();
   const mapRef = useRef<MapRef>(null);
   const [regions, setRegions] = useState<Region[] | null>(null);
@@ -144,6 +147,8 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract, target,
   }, [getMap]);
 
   const planner = useTripPlanner(getMap, loaded, flyTo);
+  const { replace } = planner;
+  useEffect(() => { if (tripUpdate) replace(tripUpdate); }, [tripUpdate, replace]);
   useEffect(() => {
     if (loaded && target) flyTo({ center: [target.lon, target.lat], zoom: target.zoom });
   }, [loaded, target, flyTo]);
@@ -216,7 +221,7 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract, target,
   if (!style) return null;
 
   return (
-    <div className="absolute inset-0">
+    <div className="theme-indira absolute inset-0">
       <Map
         ref={mapRef}
         mapLib={maplibregl}
@@ -244,6 +249,7 @@ export default function MarsMap({ apiRef, onFirstRender, onUserInteract, target,
           <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex flex-col gap-2 sm:right-auto sm:w-80">
             <div className="pointer-events-auto flex gap-2">
               {onHome && <button onClick={onHome} className="rounded-md bg-stone-900/85 px-3 py-2 text-sm text-stone-100 shadow-lg backdrop-blur hover:bg-stone-800" aria-label="Back to the globe">← Globe</button>}
+              <ThemeToggle />
               <div className="min-w-0 flex-1"><SearchBox places={places} onSelect={flyToPlace} /></div>
             </div>
             {regions && regions.length > 0 && <RegionChips regions={regions} onSelect={flyToRegion} />}

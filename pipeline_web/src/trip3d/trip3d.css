@@ -11,3 +11,16 @@
   --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 .trip3d .map-panel { color: var(--c-ink); }
+
+/* Dark theme: the map's own legends and controls (TerrainMap.css) on dark surfaces. Scoped to the panels only,
+   so the map pins and overlays keep exactly their colours in both themes. */
+[data-theme="dark"] .trip3d .map-panel {
+  --c-surface-2: #292524;
+  --c-border: #44403c;
+  --c-ink: #f5f5f4;
+  --c-text-2: #d6d3d1;
+  --c-muted: #a8a29e;
+  background: rgb(28 25 23 / 0.92);
+  color: #f5f5f4;
+}
+[data-theme="dark"] .trip3d .map-modes button.is-on { background: #d9643a; color: #fff; }

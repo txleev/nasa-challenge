@@ -1,9 +1,41 @@
 # Mars Mission Planner
 
-**NASA Space Apps Challenge 2026 · "Interplanetary Survival Guide: Martian Map"**
+A Mars mission planner for mission managers, built for NASA Space Apps 2026 ("Interplanetary Survival Guide: Martian Map"). Pick a place on Mars, plan a surface trip across it, see the real landscape in 3D, and get a plain answer: is this trip possible, what does it need, and what are the risks?
 
-An interactive Mars map for **mission managers**, not scientists. Pick a place on Mars and see, in plain language,
-what the ground, the air and the radiation are like there, and what a crewed trip to it would involve.
+## Demo
+
+<video src="docs/demo/trip-planning-3d-rover-dark.gif" controls muted playsinline width="100%"></video>
+
+If the player does not show, [download the demo video (MP4, 20 s)](docs/demo/trip-planning-3d-rover-dark.mp4).
+
+In the video: the globe landing page, "Plan a trip", a search for Jezero crater (the map flies there with the slope heatmap), four waypoints, "Open in 3D", a closer rotated look at the terrain, then the Analysis tab. Switching the trip from "Astronaut on foot" to "Crewed rover" recalculates the verdict from CAUTION 15/100 to CAUTION 65/100, and the charts dashboard shows what moved the score. A shorter version without the mode switch is [here](docs/demo/trip-planning-3d-dark.mp4).
+
+## What it does
+
+1. **Globe.** A three.js Mars globe with the real Viking colour map. Pick a place, open the map or start planning a trip.
+2. **Layered map.** A flat MapLibre map of Mars with switchable layers (Viking colour, CTX and HiRISE close-ups, elevation hillshade, slope and radiation heatmaps, place names, landing sites). The Trips tab places waypoints, picks how the trip is travelled (on foot, crewed rover, robot) and saves trips. Past rover missions can be opened as trips too.
+3. **Trip in 3D.** The trip's landscape is built from the same elevation and imagery tiles. The route avoids ground too steep for the travel mode. The Analysis tab gives a score from 0 to 100, a GO / CAUTION / NO-GO verdict, the risks to plan for, where on the route they are, and a charts dashboard.
+
+The app never shows a success probability: no outcome data for crewed Mars trips exists.
+
+## How it works
+
+### Appendix A: from Mars map data to trip facts
+
+![Data pipeline: NASA, USGS and ESA Mars maps are reprojected and packed into map tiles offline; the browser reads them to route and measure a trip into trip facts.](docs/diagrams/data-pipeline.png)
+
+Public Mars maps are turned into map tiles once, offline (GDAL in Docker, `tiles/`). The browser reads only the bytes it needs from those tiles to route the trip on the elevation model and measure it: distance, climb, steepest slope, time on the move, nights out, cosmic-ray dose, season, and the resolution of the data used. The result is one JSON document, the trip facts.
+
+### Appendix B: how a trip gets its verdict
+
+![Trip analysis: trip facts are checked, fixed rules decide score and verdict, a language model writes the explanation, and guardrails reject any text that does not match the data.](docs/diagrams/analysis-pipeline.png)
+
+- **Rules decide** (`pipeline/analysis/rules.py`, unit-tested). Six risks each get a Low, Medium or High band from fixed thresholds. Score = 100 − 15 per Medium − 35 per High. NO-GO if steep ground is High; CAUTION if any risk is High or the score is below 70; otherwise GO.
+- **The LLM explains** (`narrate.py`). It receives the rule results as fixed facts and writes the plain-words text as strict JSON. It is tried in order: a local model (LM Studio), OpenRouter free models, then Claude.
+- **Guardrails check** (`guardrails.py`). Any number not in the data, a verdict different from the rules', a success probability, a link, or a missing risk factor rejects the text. The model gets one retry with the problems listed; after that, or with no model set up, a template written from the rules is shown. The screen labels every explanation as AI or template.
+- **Offline**, the browser runs the same rules itself (`pipeline_web/src/trip3d/localAnalysis.ts`).
+
+The diagrams are also available as SVG and HTML in `docs/diagrams/`.
 
 The questions it is built to answer for any candidate site:
 
@@ -33,90 +65,36 @@ space-weather strip (NASA DONKI), printable one-page mission brief.
 
 You need **Node 20.19+ or 22+** (Vite 8). For the map tiles you also need **Docker** and `make`.
 
+Needs Node 20+, Python 3.11 and Docker (for the tiles).
+
 ```sh
-# 1. Build a small set of map tiles (coarse global elevation + colour, ~10 min, no huge downloads)
-make tiles-quickstart
-
-# 2. Serve the tiles locally (HTTP Range + CORS on :8787) – keep this running
-make tiles-serve
-
-# 3. In another terminal: start the app
-cp pipeline_web/.env.example pipeline_web/.env   # VITE_TILES_BASE_URL=http://localhost:8787
+make tiles-quickstart              # once: coarse global elevation + Viking colour tiles into tiles/out (~10 min)
 cd pipeline_web && npm install && cd ..
-make web                                         # http://localhost:5173
+cp pipeline_web/.env.example pipeline_web/.env.local   # VITE_TILES_BASE_URL=http://localhost:8787
+
+make tiles-serve                   # tiles on :8787
+make analysis-setup                # once: Python venv for the analysis server
+make analysis                      # trip analysis on :8788 (Vite proxies /api to it)
+make web                           # app on http://localhost:5173
 ```
 
-Without tiles the globe still works; the map will be mostly empty.
+The AI explanation is optional. Put any of these in a git-ignored `.env.local` at the repository root: `LOCAL_LLM_URL` (an OpenAI-compatible local server such as LM Studio), `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY`. Without them the rules still run and the template text is shown. Keys stay on the analysis server and never reach the browser.
 
-Other useful commands:
+Tests: `make analysis-test` (Python rules, guardrails, server) and `make web-test` (Vitest).
 
-```sh
-make web-test                 # unit tests (Vitest)
-cd pipeline_web && npm run build   # type-check + production build
-make tiles-all                # full-resolution tiles (tens of GB download, hours)
-make -C tiles layers          # mission heatmaps (slope, radiation) -> data/processed
-make -C tiles labels          # place names -> pipeline_web/public/data/nomenclature.geojson
-```
+Full-resolution tiles (CTX, HiRISE and HRSC regions) take tens of GB and hours: `make tiles-all`. Details and gotchas are in `tiles/README.md`.
 
-All tile targets, sizes and run times are in [`tiles/README.md`](tiles/README.md).
+## Repository layout
 
-## How it is put together
-
-```
-pipeline_web/        The app (Vite + React + TypeScript + Tailwind)
-  src/globe/         Landing screen: three.js globe
-  src/map/           2D map: MapLibre GL 5, PMTiles, Mars maths (mars.ts)
-  src/layers/        Layer registry, legends, charts, time controls
-  src/trips/         Trip planner, saved trips, past missions
-  src/trip3d/        A trip as a 3D terrain scene (three.js)
-  public/data/       layers.json, missions, place names, atmosphere data
-tiles/               GDAL-in-Docker pipeline: NASA/USGS/ESA rasters -> static .pmtiles (tiles/out/, git-ignored)
-data/processed/      Small heatmap outputs used by the app
-config/sites/        Site areas of interest (YAML)
-docs/                Data-source notes, specs and plans
-web-3d/, frontend/   Earlier prototypes, kept for reference only
-```
-
-Design choices worth knowing:
-
-- **Everything heavy is done offline.** Heatmaps are coloured, georeferenced PNGs made by the pipeline, never in the
-  browser. Tiles are static PMTiles files that can be hosted on any bucket/CDN with HTTP Range and CORS
-  (`VITE_TILES_BASE_URL`).
-- **Mars, not Earth.** Mars radius is 3,396,190 m. MapLibre assumes Earth, so its built-in scale bar is wrong for
-  Mars; all distances go through `pipeline_web/src/map/mars.ts` (unit-tested). Rasters use
-  `+proj=longlat +R=3396190 +no_defs` (or IAU_2015:49900), never EPSG:4326 as a real CRS.
-- **Flat map only.** The map is 2D Web Mercator; elevation is shown as hillshade and a cursor readout. Real 3D
-  terrain lives in the Trip-in-3D screen.
-- **High detail only where it matters.** CTX, HiRISE and fine terrain are built for the regions in
-  [`tiles/regions.json`](tiles/regions.json) (Jezero, Gale). Elsewhere the map stops at zoom 7.
-
-## Data
-
-All data is open NASA / USGS / ESA / university data. The full list with links and what each one feeds is in
-[`DATA_SOURCES.md`](DATA_SOURCES.md). Main ones:
-
-| Data | Used for |
+| Path | What it is |
 |---|---|
-| HRSC–MOLA blended DEM 200 m (USGS) | Global elevation, hillshade, slope |
-| HRSC DTMs 50 m (ESA/DLR/FU Berlin), HiRISE DTMs 1 m | Detailed terrain around Jezero and Gale |
-| Viking MDIM 2.1 colour mosaic (NASA/JPL/USGS) | Map colour, globe texture |
-| Murray Lab CTX mosaic 5 m, HiRISE RDR 25 cm | Close-up photos in regions |
-| IAU/USGS Gazetteer of Planetary Nomenclature | Place names and search |
-| Montabone dust climatology, MACDA v2, MARCI, MCS, MAVEN NGIMS | Atmosphere and climate layers |
-| Curiosity REMS, Perseverance MEDA, InSight APSS | Surface weather stations |
-| Perseverance traverse (NASA/JPL MMGIS) | Past-mission trips |
+| `pipeline_web/` | The app (Vite, React, TypeScript, MapLibre GL, three.js): `src/globe/`, `src/map/`, `src/trips/`, `src/trip3d/` |
+| `pipeline/analysis/` | Trip analysis server: input schema, rules, LLM narration, guardrails |
+| `tiles/` | GDAL-in-Docker tile pipeline that writes `tiles/out/*.pmtiles` |
+| `data/processed/` | Small processed outputs read by the app |
+| `docs/` | Data sources (`map_datasources.md`), diagrams, demo videos |
+| `web-3d/`, `frontend/` | Earlier prototypes, kept for reference (`web-3d/README.md`) |
 
-**Licences:** most products are US government works, but some carry citation requests (Murray Lab CTX) or
-CC BY-SA terms (HRSC, Montabone dust). Credits are shown in the app; confirm the terms before public release.
+## Data and credits
 
-## Limits (read before trusting a number)
-
-- Radiation is **modelled** from elevation, not measured everywhere. Weather station values come from a handful of
-  landers only.
-- Fine detail exists only for Jezero and Gale. Other places show 200 m terrain and ~232 m colour at best.
-- Trip speeds and slope limits are stated estimates, not mission figures.
-- Scoring (GO / CAUTION / NO-GO) is not implemented yet; nothing in the app is a mission recommendation.
-
-## Team
-
-Built for NASA Space Apps 2026. Project notes for contributors (and for Claude Code) are in [`CLAUDE.md`](CLAUDE.md).
+Elevation: HRSC-MOLA blended DEM, 200 m (USGS Astrogeology); HRSC terrain models, 50 m (DLR / ESA). Imagery: Viking MDIM 2.1 colour mosaic (NASA / JPL / USGS), CTX global mosaic (NASA / JPL / MSSS / The Murray Lab), HiRISE (NASA / JPL / University of Arizona). Names: IAU / USGS Gazetteer of Planetary Nomenclature. Radiation baseline: Curiosity RAD (Hassler et al. 2014). Full list with links and licence notes: [`docs/map_datasources.md`](docs/map_datasources.md).

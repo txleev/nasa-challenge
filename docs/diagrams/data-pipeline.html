@@ -1,0 +1,173 @@
+<title>Mars Data Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Layout: slide diagram, three stages left to right (sources -> tiles -> browser measurements). Single dark look by choice (matches the app's dark theme). */
+  :root {
+    --bg: #15110f; --panel: #201a17; --line: #3d342e; --fg: #f2ebe4; --muted: #a99d92;
+    --accent: #e8763f; --tile: #d9a35b;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --text: "Inter", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  html, body { background: var(--bg); color: var(--fg); }
+  body { padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); font-family: var(--text); }
+  .wrap { overflow-x: auto; }
+  svg.x { display: block; width: 100%; min-width: 1000px; max-width: 1600px; height: auto; margin: 0 auto; }
+  .ttl { font: 600 34px var(--display); fill: var(--fg); letter-spacing: -0.01em; }
+  .eyebrow { font: 600 12.5px var(--text); fill: var(--accent); letter-spacing: 0.14em; }
+  .sub { font: 400 15px var(--text); fill: var(--muted); }
+  .stage { font: 600 18px var(--display); fill: var(--fg); }
+  .stage-n { font: 700 18px var(--display); fill: var(--accent); }
+  .where { font: 500 12px var(--text); fill: var(--muted); letter-spacing: 0.04em; }
+  .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+  .box.key { stroke: var(--accent); stroke-width: 1.8; }
+  .box.dash { stroke-dasharray: 6 5; fill: none; }
+  .h { font: 600 15.5px var(--display); fill: var(--fg); }
+  .t { font: 400 13.5px var(--text); fill: var(--fg); }
+  .m { font: 400 12.5px var(--text); fill: var(--muted); }
+  .file { font: 500 11.5px ui-monospace, "JetBrains Mono", monospace; fill: var(--muted); }
+  .grp { font: 600 10.5px var(--text); letter-spacing: 0.1em; fill: var(--accent); }
+  .chip { fill: #2b2420; stroke: var(--line); }
+  .chip-t { font: 500 11.5px ui-monospace, "JetBrains Mono", monospace; fill: var(--fg); }
+  .num { fill: none; stroke: var(--tile); stroke-width: 1.4; }
+  .num-t { font: 600 11px var(--text); fill: var(--tile); }
+  .arrow { fill: none; stroke: var(--muted); stroke-width: 1.6; marker-end: url(#ah); }
+  .arrow.dashed { stroke-dasharray: 5 4; }
+  .arrow.key { stroke: var(--accent); marker-end: url(#ah-key); }
+  .lbl { font: 500 11.5px var(--text); fill: var(--muted); }
+  .foot { fill: #241c18; stroke: var(--accent); stroke-width: 1.2; }
+  .foot-b { font: 600 15px var(--display); fill: var(--accent); }
+  .foot-t { font: 400 13.5px var(--text); fill: var(--fg); }
+</style>
+
+<div class="wrap">
+<svg class="x" id="diagram" viewBox="0 0 1600 870" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dt dd">
+  <title id="dt">Mars data pipeline</title>
+  <desc id="dd">Public Mars maps from NASA, USGS and ESA are reprojected and packed into map tiles offline; the browser reads the tiles to route a planned trip and measure it into trip facts, which go to the analysis server.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a99d92"/></marker>
+    <marker id="ah-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e8763f"/></marker>
+  </defs>
+  <rect width="1600" height="870" fill="#15110f"/>
+
+  <!-- Header -->
+  <text class="eyebrow" x="40" y="50">APPENDIX A · DATA PIPELINE</text>
+  <text class="ttl" x="40" y="90">From Mars map data to trip facts</text>
+  <text class="sub" x="40" y="118">Public NASA, USGS and ESA maps are turned into map tiles once. The browser reads those tiles to route and measure every trip a manager draws.</text>
+
+  <!-- Stage headers -->
+  <text x="40" y="168"><tspan class="stage-n">1</tspan><tspan class="stage" dx="10">Collect sources</tspan></text>
+  <text class="where" x="40" y="187">NASA · USGS · ESA / DLR</text>
+  <text x="480" y="168"><tspan class="stage-n">2</tspan><tspan class="stage" dx="10">Build map tiles</tspan></text>
+  <text class="where" x="480" y="187">OFFLINE · GDAL IN DOCKER</text>
+  <text x="860" y="168"><tspan class="stage-n">3</tspan><tspan class="stage" dx="10">Measure the trip</tspan></text>
+  <text class="where" x="860" y="187">IN THE BROWSER</text>
+  <line x1="450" y1="150" x2="450" y2="740" stroke="#2c2521"/>
+  <line x1="830" y1="150" x2="830" y2="740" stroke="#2c2521"/>
+
+  <!-- Stage 1: sources -->
+  <rect class="box" x="40" y="205" width="370" height="66" rx="8"/>
+  <text class="h" x="58" y="232">Elevation, 200 m (global)</text><text class="m" x="58" y="254">HRSC + MOLA blended DEM · USGS Astrogeology</text>
+  <rect class="box" x="40" y="283" width="370" height="66" rx="8"/>
+  <text class="h" x="58" y="310">Terrain models, 50 m (regions)</text><text class="m" x="58" y="332">HRSC DTMs · DLR / ESA</text>
+  <rect class="box" x="40" y="361" width="370" height="66" rx="8"/>
+  <text class="h" x="58" y="388">Close-up imagery, 25 cm – 5 m</text><text class="m" x="58" y="410">HiRISE (U. Arizona) · CTX mosaic (Murray Lab)</text>
+  <rect class="box" x="40" y="439" width="370" height="66" rx="8"/>
+  <text class="h" x="58" y="466">Colour mosaic, 232 m (global)</text><text class="m" x="58" y="488">Viking MDIM 2.1 · USGS</text>
+  <rect class="box" x="40" y="517" width="370" height="66" rx="8"/>
+  <text class="h" x="58" y="544">Place names</text><text class="m" x="58" y="566">IAU / USGS planetary nomenclature</text>
+  <g fill="none" stroke="#a99d92" stroke-width="1.4">
+    <path d="M410 238 H430 M410 316 H430 M410 394 H430 M410 472 H430 M410 550 H430 M430 238 V550"/>
+  </g>
+  <path class="arrow" d="M430 394 H473"/>
+  <text class="m" x="40" y="620">Every download is cached and reused.</text>
+  <text class="m" x="40" y="640">Mars coordinates only (IAU 2015 Mars sphere),</text>
+  <text class="m" x="40" y="660">never Earth's.</text>
+
+  <!-- Stage 2: tile pipeline -->
+  <rect class="box" x="480" y="205" width="320" height="410" rx="8"/>
+  <text class="h" x="498" y="232">Tile pipeline</text>
+  <text class="file" x="782" y="232" text-anchor="end">tiles/Makefile</text>
+  <g>
+    <circle class="num" cx="508" cy="262" r="10"/><text class="num-t" x="508" y="266" text-anchor="middle">1</text>
+    <text class="t" x="528" y="260">Reproject onto the Mars sphere</text><text class="m" x="528" y="279">radius 3,396,190 m</text>
+    <circle class="num" cx="508" cy="314" r="10"/><text class="num-t" x="508" y="318" text-anchor="middle">2</text>
+    <text class="t" x="528" y="312">Normalise longitude</text><text class="m" x="528" y="331">0–360° E (USGS) → ±180° (Trek)</text>
+    <circle class="num" cx="508" cy="366" r="10"/><text class="num-t" x="508" y="370" text-anchor="middle">3</text>
+    <text class="t" x="528" y="364">Cut high-detail regions</text><text class="m" x="528" y="383">Jezero, Gale … from regions.json</text>
+    <circle class="num" cx="508" cy="418" r="10"/><text class="num-t" x="508" y="422" text-anchor="middle">4</text>
+    <text class="t" x="528" y="416">Encode elevation as colour</text><text class="m" x="528" y="435">terrain-RGB, readable per pixel</text>
+    <circle class="num" cx="508" cy="470" r="10"/><text class="num-t" x="508" y="474" text-anchor="middle">5</text>
+    <text class="t" x="528" y="468">Pack into PMTiles</text><text class="m" x="528" y="487">one file per layer, zoom pyramid inside</text>
+  </g>
+  <line x1="498" y1="510" x2="782" y2="510" stroke="#3d342e"/>
+  <text class="grp" x="498" y="532">OUTPUT FILES</text>
+  <rect class="chip" x="498" y="542" width="134" height="24" rx="12"/><text class="chip-t" x="565" y="558" text-anchor="middle">dem.pmtiles</text>
+  <rect class="chip" x="640" y="542" width="142" height="24" rx="12"/><text class="chip-t" x="711" y="558" text-anchor="middle">viking.pmtiles</text>
+  <rect class="chip" x="498" y="574" width="134" height="24" rx="12"/><text class="chip-t" x="565" y="590" text-anchor="middle">ctx-&lt;region&gt;</text>
+  <rect class="chip" x="640" y="574" width="142" height="24" rx="12"/><text class="chip-t" x="711" y="590" text-anchor="middle">hirise-&lt;region&gt;</text>
+  <path class="arrow" d="M640 615 V643"/>
+  <rect class="box" x="480" y="650" width="320" height="80" rx="8"/>
+  <text class="h" x="498" y="676">Static hosting</text>
+  <text class="t" x="498" y="698">Plain files on any CDN. The app reads</text>
+  <text class="t" x="498" y="716">only the bytes it needs (HTTP ranges).</text>
+
+  <!-- Stage 3: browser -->
+  <path class="arrow" d="M800 690 H815 V478 H853"/>
+  <text class="lbl" x="842" y="500" text-anchor="end">tiles</text>
+
+  <rect class="box" x="860" y="205" width="300" height="112" rx="8"/>
+  <text class="h" x="878" y="232">Manager plans a trip</text>
+  <text class="t" x="878" y="256">Waypoints on the 2D map</text>
+  <text class="m" x="878" y="278">On foot · crewed rover · robot</text>
+  <text class="m" x="878" y="298">Start date and local Mars time</text>
+  <path class="arrow" d="M1010 317 V348"/>
+  <rect class="box" x="860" y="355" width="300" height="250" rx="8"/>
+  <text class="h" x="878" y="382">Route + measurements</text>
+  <text class="t" x="878" y="406">Path search on the elevation model</text>
+  <text class="t" x="878" y="425">avoids slopes over the mode's limit</text>
+  <text class="m" x="878" y="452">Distance, climb and descent</text>
+  <text class="m" x="878" y="472">Steepest slope on each leg</text>
+  <text class="m" x="878" y="492">Time on the move, sols, nights out</text>
+  <text class="m" x="878" y="512">Cosmic-ray dose while moving</text>
+  <text class="m" x="878" y="532">Season (Ls), daylight, dust season</text>
+  <text class="m" x="878" y="552">Finest data cell used on the way</text>
+  <text class="file" x="878" y="588">trip3d/ · tripRoute.ts</text>
+  <path class="arrow" d="M1010 605 V643"/>
+  <rect class="box" x="860" y="650" width="300" height="80" rx="8"/>
+  <text class="h" x="878" y="676">3D trip view</text>
+  <text class="t" x="878" y="698">The same tiles build the landscape</text>
+  <text class="t" x="878" y="716">around the route (three.js)</text>
+
+  <path class="arrow" d="M1160 478 H1213"/>
+  <rect class="box key" x="1220" y="205" width="340" height="400" rx="8"/>
+  <text class="h" x="1238" y="232">Trip facts (JSON)</text>
+  <text class="file" x="1542" y="232" text-anchor="end">facts.py</text>
+  <text class="m" x="1238" y="254">Strict schema, every value range-checked</text>
+  <text class="grp" x="1238" y="290">TRAVEL MODE</text>
+  <text class="t" x="1238" y="310">Pace, hours per sol, EVA limit</text>
+  <text class="m" x="1238" y="329">Comfortable and no-go slope</text>
+  <text class="grp" x="1238" y="366">ROUTE</text>
+  <text class="t" x="1238" y="386">Distance, climb, steepest slope</text>
+  <text class="m" x="1238" y="405">Hours, sols, dose, legs with no safe path</text>
+  <text class="grp" x="1238" y="442">DATA QUALITY</text>
+  <text class="t" x="1238" y="462">Finest elevation cell (m)</text>
+  <text class="m" x="1238" y="481">Elevation and imagery sources used</text>
+  <text class="grp" x="1238" y="518">SCHEDULE</text>
+  <text class="t" x="1238" y="538">Season, nights out, daylight hours</text>
+  <text class="m" x="1238" y="557">Dust storm season or not</text>
+  <text class="m" x="1238" y="590">Trip notes go only to the LLM, as context.</text>
+
+  <path class="arrow key" d="M1390 605 V643"/>
+  <rect class="box key" x="1220" y="650" width="340" height="80" rx="8"/>
+  <text class="h" x="1238" y="676">To the analysis server</text>
+  <text class="file" x="1238" y="698">POST /api/analyze</text>
+  <text class="t" x="1238" y="718">Continues in Appendix B →</text>
+
+  <!-- Principle -->
+  <rect class="foot" x="40" y="770" width="1520" height="56" rx="8"/>
+  <text x="60" y="803"><tspan class="foot-b">Every number keeps its source.</tspan><tspan class="foot-t" dx="12">Trip facts carry the data they were measured from and its resolution, so the analysis can state its confidence as High, Medium or Low.</tspan></text>
+</svg>
+</div>

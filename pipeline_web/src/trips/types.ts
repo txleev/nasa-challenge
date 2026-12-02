@@ -4,6 +4,10 @@ export interface TripPoint {
   lon: number;
   lat: number;
   name?: string;
+  /** Time gap at this stop before moving on (work, rest), hours. */
+  stayHours?: number;
+  /** What the crew should do or check here (free text; context for the AI, never a measurement). */
+  note?: string;
 }
 
 export interface Trip {
@@ -21,6 +25,8 @@ export interface Trip {
   /** Short line under the name (dates, status). */
   subtitle?: string;
   savedAt?: string;
+  /** When the trip starts: Earth date (UTC, YYYY-MM-DD) and local Mars time at the start (LMST hours). Default: today, 08:00. */
+  start?: { date: string; lmst: number };
 }
 
 export const newTripId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

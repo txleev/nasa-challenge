@@ -4,6 +4,7 @@ import { MODES, type TravelMode } from './modes';
 import { fmtHours, fmtKm, fmtM, fmtSols, Profile } from './format';
 import type { Trip } from './types';
 import type { TripPlanner } from './useTripPlanner';
+import { WaypointEditor } from './WaypointEditor';
 
 const btn = 'rounded-md bg-stone-700 px-2.5 py-1.5 text-xs text-stone-100 hover:bg-stone-600 disabled:opacity-40';
 const primary = 'rounded-md bg-dust px-3 py-2 text-sm font-semibold text-white hover:bg-[#d4541c] disabled:opacity-40';
@@ -15,7 +16,7 @@ export function TripPanel({ p, onOpen3d, initial = 'plan' }: { p: TripPlanner; o
   const mode = MODES[trip.mode];
   const tabBtn = (t: typeof tab, label: string) => (
     <button role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-      className={`flex-1 rounded px-2 py-1 text-xs ${tab === t ? 'bg-stone-700 text-white' : 'text-stone-300 hover:bg-stone-800'}`}>{label}</button>
+      className={`flex-1 rounded px-2 py-1 text-xs ${tab === t ? 'bg-stone-900 font-semibold text-stone-100 shadow-sm' : 'text-stone-300 hover:bg-stone-800'}`}>{label}</button>
   );
   const row = (t: Trip, extra?: React.ReactNode) => (
     <li key={t.id} className={`rounded p-2 ${trip.id === t.id ? 'bg-amber-500/15 ring-1 ring-amber-400/60' : 'bg-stone-800/60'}`}>
@@ -67,14 +68,15 @@ export function TripPanel({ p, onOpen3d, initial = 'plan' }: { p: TripPlanner; o
             </div>
           )}
 
-          {trip.waypoints.length > 0 && (
+          {p.editable ? (
+            <WaypointEditor points={trip.waypoints} onChange={p.setWaypoints} elevations={stats?.waypointElev} />
+          ) : trip.waypoints.length > 0 && (
             <ol className="space-y-1 text-xs">
               {trip.waypoints.map((w, i) => (
                 <li key={i} className="flex items-center gap-2 rounded bg-stone-800/60 px-2 py-1">
-                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#ff8a3d] px-1 text-[10px] font-bold text-stone-900">{i === 0 ? 'S' : i}</span>
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#ff8a3d] px-1 text-[10px] font-bold text-[#1b1411]">{i === 0 ? 'S' : i}</span>
                   <span className="flex-1">{w.name ? `${w.name} · ` : ''}{formatLat(w.lat)}, {w.lon.toFixed(3)}°E
                     {stats?.waypointElev[i] != null && <span className="text-stone-400"> · {fmtM(stats.waypointElev[i]!)}</span>}</span>
-                  {p.editable && <button aria-label={`Remove waypoint ${i + 1}`} className="text-stone-400 hover:text-stone-100" onClick={() => p.removeAt(i)}>×</button>}
                 </li>
               ))}
             </ol>
@@ -94,6 +96,22 @@ export function TripPanel({ p, onOpen3d, initial = 'plan' }: { p: TripPlanner; o
                 Confidence: Low. The 3D view routes around steep ground and gives better numbers.
               </p>
             </>
+          )}
+
+          {p.editable && trip.waypoints.length > 0 && (
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <label className="text-stone-400">Start date (Earth, UTC)
+                <input type="date" value={trip.start?.date ?? new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => e.target.value && p.setStart({ date: e.target.value, lmst: trip.start?.lmst ?? 8 })}
+                  className="mt-0.5 w-full rounded bg-stone-800 px-2 py-1 text-stone-100" />
+              </label>
+              <label className="text-stone-400" title="Local mean solar time at the start: 12:00 is noon">Start time (local Mars)
+                <input type="time" step={1800} value={`${String(Math.floor(trip.start?.lmst ?? 8)).padStart(2, '0')}:${String(Math.round(((trip.start?.lmst ?? 8) % 1) * 60)).padStart(2, '0')}`}
+                  onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (Number.isFinite(h)) p.setStart({ date: trip.start?.date ?? new Date().toISOString().slice(0, 10), lmst: h + (m || 0) / 60 }); }}
+                  className="mt-0.5 w-full rounded bg-stone-800 px-2 py-1 text-stone-100" />
+              </label>
+              <p className="col-span-2 text-[10px] text-stone-400">The 3D view plans travel in daylight only and suggests a better start time and season.</p>
+            </div>
           )}
 
           {p.editable && (

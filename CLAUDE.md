@@ -17,13 +17,17 @@ Validation: scores at Jezero/Gale vs what rovers experienced → new sites (Arca
 - `pipeline_web/` = the one app (Vite + React + TypeScript, Tailwind, PMTiles). Three screens, switched in `src/App.tsx`:
   (1) `src/globe/` landing: three.js globe (from web-3d); picking a place opens the map there.
   (2) `src/map/` + `src/layers/` layered map: MapLibre GL 5 (react-map-gl/maplibre), 2D flat Mercator only (no pitch/terrain in MapLibre; DEM = hillshade + elevation readout; high detail only in tiles/regions.json). "Trips" tab = `src/trips/` (waypoints, saved trips, past missions).
-  (3) `src/trip3d/` trip in 3D: three.js terrain scene (from frontend/) fed by `tripSite.ts`, which builds the landscape from dem.pmtiles + HiRISE/CTX/Viking tiles for any trip. Mission analysis layer: TODO.
+  (3) `src/trip3d/` trip in 3D: three.js terrain scene (from frontend/) fed by `tripSite.ts`, which builds the landscape from dem.pmtiles + HiRISE/CTX/Viking tiles for any trip.
+- `pipeline/analysis/` trip analysis service (`make analysis`, :8788, proxied at /api by Vite). `rules.py` decides score/verdict/bands (unit-tested,
+  never the LLM); the LLM (`narrate.py`) only explains them; `guardrails.py` rejects any number/verdict/probability not in the data -> 1 retry -> template.
+  LLM chain: local OpenAI-compatible server (LM Studio) when LOCAL_LLM_URL is set -> OpenRouter free models (OPENROUTER_API_KEY) -> Claude (ANTHROPIC_API_KEY); next one on failure. Keys only in git-ignored .env.local.
+  Never show success probabilities: no outcome data exists.
   `web-3d/` and `frontend/` are the original apps, kept for reference only. Mars constants/maths only in `pipeline_web/src/map/mars.ts` (unit-tested).
   MapLibre thinks it is Earth (distances ×1.878): never use ScaleControl (Earth metres); use mars.ts helpers.
 - `tiles/` GDAL-in-Docker basemap pipeline → static `tiles/out/*.pmtiles` (git-ignored), served via `VITE_TILES_BASE_URL`.
   `make tiles-quickstart`, `make -C tiles dem|viking|ctx|labels|all`. Details + gotchas: `tiles/README.md`.
 - `data/raw/` git-ignored downloads; `data/processed/` small outputs for web. Site AOIs: `config/sites/<name>.yaml`.
-- Commands: `make fetch SITE=jezero`, `make process SITE=jezero`, `make web`.
+- Commands: `make web`, `make tiles-serve`, `make analysis` (+ `make analysis-setup` once), `make analysis-test`, `make web-test`.
 - Data contract: `.claude/skills/data-contract/SKILL.md` (only shared interface). Source details: `.claude/skills/nasa-data-sources/`.
 
 ## Data sources (fixed — ask before adding)
